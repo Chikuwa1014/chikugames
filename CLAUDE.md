@@ -86,7 +86,7 @@
   - フォルダ名は英小文字とハイフン（例：`shop-sim`、`stage-kobo`、`roulette`）。これがそのまま URL（`/roulette/`）になる。
   - **公開後はフォルダ名（URL）とブラウザの保存キーを変えない。** 共有リンクとセーブが消えるため。ゲームの名前を変えても URL はそのまま。
 - `main` に push すると Cloudflare Workers Builds（Worker：`chikuwa-games`）が 1 分ほどで自動公開する。
-- 静的ファイルは Workers の assets がそのまま配信する。サーバー処理が必要なときだけ `worker/index.js` に足す（いまはマルチプレイの仲介と、デバッグログの受け口 `/<フォルダ>/debug` → D1 `chikuwa-debug`。対象は `DEBUG_GAMES`）。
+- 静的ファイルは Workers の assets がそのまま配信する。サーバー処理が必要なときだけ `worker/index.js` に足す（いまはマルチプレイの仲介と、デバッグログの受け口 `/<フォルダ>/debug` → D1 `chikuwa-debug`。対象は `DEBUG_GAMES`。プレイ回数の受け口 `/<フォルダ>/play` → 同じ D1 の `play_counts`）。
 - 公開しないファイルは `.assetsignore` に書く。`CLAUDE.md`・`README.md`・`CHANGELOG.md`・`dev/`・`claude/`・`build.py`・`dist/`・`worker/`・`.artifact/` は登録済み。各ゲームの `card.js` はトップページが読むので公開する。
 
 ## 5. ゲームを追加するときにやること
@@ -199,7 +199,7 @@
 
 | ファイル | 中身 | 主な使い方 |
 |---|---|---|
-| `core.js`（必ず最初） | ゲーム情報・保存の読み書き（try/catch 済み）・コピー・ダウンロード・トースト | `CG.init({ game:'<フォルダ>', title, version })`、`CG.ls.get/set/getJSON/setJSON`、`CG.copy(t)`、`CG.toast(t)` |
+| `core.js`（必ず最初） | ゲーム情報・保存の読み書き（try/catch 済み）・コピー・ダウンロード・トースト。`CG.init()` でプレイ回数を 1 回送る（下の「プレイ回数」） | `CG.init({ game:'<フォルダ>', title, version })`、`CG.ls.get/set/getJSON/setJSON`、`CG.copy(t)`、`CG.toast(t)` |
 | `share.js` | SNS 共有（7 章どおり。`#ちくわげーむず` を必ず付ける） | `CG.share.open({ msg, tags, url }, 画像)`、`.text()`・`.links()`・`.copy()` |
 | `save.js` | セーブデータのファイル書き出し・読み込みと**セーブコード**（`CK1.〜`、圧縮＋チェック値。別ゲーム・書き換えははじく） | `CG.save.wrap(data, 版)`、`.toFile()`・`.fromFile()`・`.toCode()`・`.fromCode()` |
 | `debug.js` | **デバッグ報告**：操作・エラーを端末に記録し、メモ付きで送って受付番号を返す | `CG.debug.init({ snap })`、`.add()`・`.wrap()`・`.send()`・`.mount(el)`。`worker/index.js` の `DEBUG_GAMES` にフォルダ名を足す |
@@ -217,6 +217,7 @@
 - 仲介（`worker/index.js` の `MultiRoom`）は、`{"type":"ping"}` に `pong` を返す・`?join=1` で親がいなければ `nohost`・`?reclaim=<key>` で親が古い接続と入れかわる（2026-10-31。キャリア回線で親の接続が黙って切れ、子が「その部屋は見つかりません」になる不具合の修正）。パラメータを送らない古い版・ルーレット・バトルオセロの動きは変わらない。
 - **デバッグ報告の対応履歴**（D1 `chikuwa-debug`、2026-10-25〜）：報告（`debug_logs`）を直したら、対応の記録を `debug_handling`（`log_id`・`status`・`version`・`note`・`at`。履歴なので足していく）に 1 行足す。最新の状態は見る用のビュー `debug_logs_status`（`status`・`handled_ver`・`handled_note`・`handled_at`）で見る。記録のない報告は `open`（未対応）。`status`：`open`（未対応）・`fixed`（修正してコミット済み・まだ号口に出していない）・`released`（号口に公開済み）・`hold`（保留）・`wontfix`（直さない）・`dup`（別の報告と同じ。`note` に番号）・`info`（不具合ではない・テスト送信）。`fixed` のものは号口へ push したら `released` を足す。報告を直す・保留にする・直さないと決めたときに、そのつど足す（根拠がないものは書かない）。
 - 使っているゲーム：`shop-sim`（core・share・save・debug・move・ad）、`hayaoshi-chikupon`（core・share・room・save・move）、`horimogu`（core・share・room・save・move・debug。room の `takeOver`・`rejoin` を使う）、`stage-kobo`・`roulette`・`battle-othello`（core・save・move）、`ugokase-chikuwa`（core・save・move・debug）、`chikunator`（core・share・save・move・ad）、`kenkyujo`（core・share・save・move・pad）。
+- **プレイ回数**（2026-12-17〜。数え始めは号口への push の日）：`CG.init()` が開いたときに `/<フォルダ>/play` へ 1 回送る（同じタブの再読み込みは数えない。sessionStorage の `cg-played-<フォルダ>`）。`worker/index.js` の `countPlay` が D1 `chikuwa-debug` の `play_counts`（`env`・`game`・`day`＝日本時間の日付・`n`）に足す。`env` は `wrangler.jsonc` の `PLAY_ENV`（号口 `main`・β `beta`）。IP・UA は保存しない。`<フォルダ>/index.html` があるゲームだけ数えるので、新しいゲームは `CG.init()` を呼べば自動で数えられる。集計は `SELECT game, SUM(n) FROM play_counts WHERE env='main' GROUP BY game`。
 - **新しいゲームにも `move.js` の欄を付ける**（5 章の「セーブの持ち運び」）。保存キーを増やしたら `keys` にも足す。
 - `room.js` のロビーは、`?room=` 付き（招待リンク・QR）で開くと部屋コードを入れておく。名前欄（`nameKey`）があるときは名前を入れてから「参加する」を押してもらい、無いときはそのまま自動で参加する（2026-10-24。途中参加で名前を入れられない不具合の修正）。
 
