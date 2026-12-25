@@ -75,11 +75,11 @@ def desk_lab():
     top = cube('top', (1.0, .6, .04), (0, 0, .81), m['dark'], bevel=.004)
     rust_weathered(top, 'mat_lab_top', hexc('#1a1c1d'), 512, k=2, hmax=.83, less=.9, grime=('#0a0a0a', '#46473f'))
     f = []
-    for x in (-.47, .47):   # 脚：板＋足のバー
-        f.append(cube('leg', (.04, .46, .76), (x, 0, .38), m['steel'], bevel=.004))
+    for x in (-.47, .47):   # 脚：板＋足のバー（天板の下の面 z=.79 まで届かせる）
+        f.append(cube('leg', (.04, .46, .79), (x, 0, .395), m['steel'], bevel=.004))
         f.append(cube('foot', (.05, .56, .04), (x, 0, .02), m['steel'], bevel=.004))
-    f.append(cube('rail', (.9, .03, .1), (0, .25, .72), m['steel'], bevel=.003))
-    f.append(cube('cab', (.4, .5, .5), (.24, 0, .46), m['steel'], bevel=.008))
+    f.append(cube('rail', (.94, .03, .1), (0, .21, .74), m['steel'], bevel=.003))
+    f.append(cube('cab', (.41, .5, .58), (.245, 0, .5), m['steel'], bevel=.008))
     joinw(f, 'mat_lab_frame', wh, 1024, k=2, hmax=.8, less=.5, grime=('#1f1f1a', '#6f6b56'))
     for i, z in enumerate((.6, .46, .32)):
         cube(f'dr{i}', (.36, .012, .12), (.24, -.256, z), m['steel'], bevel=.003)
@@ -108,7 +108,7 @@ def panel():
              cube('plate', (W - .04, .008, H - .04), (0, -.014, H / 2), m['paint'], bevel=.002)]
     th = math.radians(150); hx, hy = -W / 2, -Dp   # 扉：左のちょうつがいで開く
     dl = W - .02; dc = (hx + math.cos(th) * dl / 2, hy - math.sin(th) * dl / 2 - .006, H / 2)
-    shell.append(cube('door', (dl, .012, H - .01), dc, m['paint'], bevel=.003, rot=(0, 0, th)))
+    shell.append(cube('door', (dl, .012, H - .01), dc, m['paint'], bevel=.003, rot=(0, 0, -th)))   # 板の向きも中心と同じ側へ回す（逆に回すと、ちょうつがいから離れる）
     joinw(shell, 'mat_panel_cabinet', hexc('#bdb59b'), 1024, k=2.0, hmax=H, less=.2, grime=('#2a2218', '#6b5b3d'))
     y0 = -.018
     grey = mat('mat_mccb', hexc('#c9c6b8'), .4); blk = mat('mat_breaker', hexc('#0e0f10'), .3); sil = mat('mat_busbar', hexc('#a8aaa6'), .3, 1.)
@@ -122,7 +122,7 @@ def panel():
             x = .02 + i * .04
             cube(f'brk{row}_{i}', (.036, .05, .1), (x, y0 - .025, zc), blk, bevel=.003)
             cube(f'sw{row}_{i}', (.014, .012, .03), (x, y0 - .056, zc + .01), sil, bevel=.001)
-    for z in (.43, .4): cube('busbar', (.5, .006, .012), (.02 + .14, y0 - .01, z), sil, bevel=.001)
+    for z in (.43, .4): cube('busbar', (.37, .006, .012), (.02 + .14, y0 - .01, z), sil, bevel=.001)
     random.seed(5)
     cols = {'yellow': hexc('#c9a21a'), 'blue': hexc('#2848a8'), 'red': hexc('#a82418'), 'white': hexc('#d8d6cc')}
     for i in range(9):   # 主ブレーカーから上へ回る黄色い配線ほか
@@ -133,7 +133,8 @@ def panel():
         c = ('white', 'blue', 'red', 'yellow')[i % 4]
         x = .02 + (i % 8) * .04
         side = -1 if i % 2 else 1
-        wire(f'{c}_b{i}', [(x, y0 - .03, .19), (x + random.uniform(-.02, .02), y0 - .035, .1), (x + side * random.uniform(.05, .25), y0 - .03, .06), (x + side * random.uniform(.1, .3), y0 - .02, .03)], .004, cols[c])
+        lim = lambda v: max(-W / 2 + .03, min(W / 2 - .03, v))   # 箱の中におさめる
+        wire(f'{c}_b{i}', [(x, y0 - .03, .19), (lim(x + random.uniform(-.02, .02)), y0 - .035, .1), (lim(x + side * random.uniform(.05, .25)), y0 - .03, .06), (lim(x + side * random.uniform(.1, .3)), y0 - .02, .03)], .004, cols[c])
     cyl('lamp_post', .006, .09, (.22, -.06, .75), m['dark'], rot=(math.pi / 2, 0, 0), seg=8, bevel=0)
     for sx in (-.2, .2): cyl('conduit', .02, .5, (sx, -.05, H + .25), m['dark'], seg=12, bevel=0)
     export('panel'); preview('panel', 2.2, (0, -.05, .5), -25, 10)

@@ -2,7 +2,7 @@
    長さの単位はメートル。マップの 1 マスは T.cell メートル。 */
 const SY = window.SY = window.SY || {};
 
-SY.VERSION = '1.0.1';
+SY.VERSION = '1.1.0';
 SY.GAME = 'kenkyujo';
 
 SY.T = {

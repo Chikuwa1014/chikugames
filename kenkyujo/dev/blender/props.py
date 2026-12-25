@@ -50,6 +50,27 @@ def cyl(name, r, h, loc, m, rot=(0, 0, 0), seg=24, bevel=.002):
     ob = bpy.context.active_object; ob.name = name
     return finish(ob, m, bevel)
 
+def hazard(w, h, loc, y_cel=None, pitch=.07, c1='#c9a21a', c2='#16160f', th=.003):
+    """黄黒の斜めの帯（正面 -Y）。黒い板の上に、長方形の中で切りそろえた平行四辺形の黄色を並べる（板の外へ飛び出さない）"""
+    x0, y, z0 = loc; blk = mat('mat_hz_blk', hexc(c2), .6); ylw = mat('mat_hz_ylw', hexc(c1), .55)
+    cube('hz_base', (w, th, h), (x0, y, z0), blk, bevel=0)
+    vs, fs = [], []; n = int((w + h) / pitch) + 2
+    for i in range(n):
+        a = -w / 2 - h + i * pitch; p = [(a, -h / 2), (a + pitch / 2, -h / 2), (a + pitch / 2 + h, h / 2), (a + h, h / 2)]
+        for lim, sg in ((-w / 2, 1), (w / 2, -1)):      # 左右のはしで切る
+            q = []
+            for k in range(len(p)):
+                A, B = p[k], p[(k + 1) % len(p)]; ia, ib = (A[0] - lim) * sg >= 0, (B[0] - lim) * sg >= 0
+                if ia: q.append(A)
+                if ia != ib: t = (lim - A[0]) / (B[0] - A[0]); q.append((lim, A[1] + (B[1] - A[1]) * t))
+            p = q
+            if len(p) < 3: break
+        if len(p) < 3: continue
+        b = len(vs); vs += [(x0 + u, y - th / 2 - .0012, z0 + v) for u, v in p]; fs.append(tuple(range(b, b + len(p))))
+    me = bpy.data.meshes.new('hz'); me.from_pydata(vs, [], fs); me.update()
+    ob = bpy.data.objects.new('hz', me); bpy.context.scene.collection.objects.link(ob); me.materials.append(ylw)
+    return ob
+
 def torus(name, R, r, loc, m, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=24, minor_segments=10, location=loc, rotation=rot)
     ob = bpy.context.active_object; ob.name = name
@@ -91,8 +112,10 @@ def preview(name, dist, target, az=-35, el=18):
     bpy.ops.render.render(write_still=True)
 
 
-def rust_weathered(ob, name, base, res=1024, k=1.0, hmax=2.0, less=0.0, grime=('#2a2118', '#6b5b3d')):
-    """ノイズで塗装→さびに変わる材質を作り、UV展開して画像に焼く(GLB用)。縁・下部・ノイズでさびが出る。"""
+def rust_weathered(ob, name, base, res=1024, k=1.0, hmax=2.0, less=0.0, grime=('#2a2118', '#6b5b3d'), streak=.55, blot=.4):
+    """ノイズで塗装→さびに変わる材質を作り、UV展開して画像に焼く(GLB用)。縁・下部・ノイズでさびが出る。
+    streak＝水のすじ（まばら・縦の面だけ）の濃さ、blot＝うすい汚れのまだらの濃さ。2026-12-25：前は細い縦すじが全面を覆い、
+    鉄が木の板に見えた・上の面だけ別の模様になったので、塗装の色を主役にして、すじと汚れをへらした。"""
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
@@ -126,17 +149,28 @@ def rust_weathered(ob, name, base, res=1024, k=1.0, hmax=2.0, less=0.0, grime=('
     L.new(ramp.outputs['Color'], mix.inputs['Factor'])
     mix.inputs['A'].default_value = (*base, 1); L.new(rc.outputs['Color'], mix.inputs['B'])
     # 薄汚れ: 縦に流れたすじ汚れ + ところどころの茶色いしみ(参考写真ふう)
-    mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (30, 30, 2.2)
+    mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (20, 20, .9)
     L.new(tc.outputs[0], mp.inputs['Vector'])
     st = N.new('ShaderNodeTexNoise'); st.inputs['Scale'].default_value = 1; st.inputs['Detail'].default_value = 8; st.inputs['Roughness'].default_value = .6
     L.new(mp.outputs[0], st.inputs['Vector'])
-    sr = N.new('ShaderNodeValToRGB'); sr.color_ramp.elements[0].position = .42; sr.color_ramp.elements[1].position = .6
+    sr = N.new('ShaderNodeValToRGB'); sr.color_ramp.elements[0].position = .54; sr.color_ramp.elements[1].position = .74
     L.new(st.outputs['Fac'], sr.inputs['Fac'])
     bl = N.new('ShaderNodeTexNoise'); bl.inputs['Scale'].default_value = 3.5; bl.inputs['Detail'].default_value = 5
     L.new(tc.outputs[0], bl.inputs['Vector'])
-    br = N.new('ShaderNodeValToRGB'); br.color_ramp.elements[0].position = .45; br.color_ramp.elements[1].position = .62
+    br = N.new('ShaderNodeValToRGB'); br.color_ramp.elements[0].position = .46; br.color_ramp.elements[1].position = .76
     L.new(bl.outputs['Fac'], br.inputs['Fac'])
-    gm = N.new('ShaderNodeMath'); gm.operation = 'MAXIMUM'; L.new(sr.outputs['Color'], gm.inputs[0]); L.new(br.outputs['Color'], gm.inputs[1])
+    def mul(a, b):
+        x = N.new('ShaderNodeMath'); x.operation = 'MULTIPLY'; L.new(a, x.inputs[0])
+        if isinstance(b, (int, float)): x.inputs[1].default_value = b
+        else: L.new(b, x.inputs[1])
+        return x.outputs[0]
+    gz = N.new('ShaderNodeNewGeometry'); gs = N.new('ShaderNodeSeparateXYZ'); L.new(gz.outputs['True Normal'], gs.inputs[0])
+    ga = N.new('ShaderNodeMath'); ga.operation = 'ABSOLUTE'; L.new(gs.outputs['Z'], ga.inputs[0])
+    sd = N.new('ShaderNodeMapRange'); sd.inputs['From Min'].default_value = .3; sd.inputs['From Max'].default_value = .7; sd.inputs['To Min'].default_value = 1; sd.inputs['To Max'].default_value = 0
+    L.new(ga.outputs[0], sd.inputs['Value']); side = sd.outputs['Result']      # 水のすじは縦の面だけ
+    zn = N.new('ShaderNodeTexNoise'); zn.inputs['Scale'].default_value = 1.7; zn.inputs['Detail'].default_value = 2; L.new(tc.outputs[0], zn.inputs['Vector'])
+    zr = N.new('ShaderNodeValToRGB'); zr.color_ramp.elements[0].position = .45; zr.color_ramp.elements[1].position = .62; L.new(zn.outputs['Fac'], zr.inputs['Fac'])   # すじの出る場所をまばらに
+    gm = N.new('ShaderNodeMath'); gm.operation = 'MAXIMUM'; L.new(mul(mul(sr.outputs['Color'], side), mul(zr.outputs['Color'], streak)), gm.inputs[0]); L.new(mul(br.outputs['Color'], blot), gm.inputs[1])
     gm2 = N.new('ShaderNodeMath'); gm2.operation = 'MULTIPLY'; gm2.inputs[1].default_value = 1.0; L.new(gm.outputs[0], gm2.inputs[0])
     gcol = N.new('ShaderNodeValToRGB'); gcol.color_ramp.elements[0].color = (*hexc(grime[0]), 1); gcol.color_ramp.elements[1].color = (*hexc(grime[1]), 1)
     L.new(bl.outputs['Fac'], gcol.inputs['Fac'])
@@ -160,7 +194,7 @@ def rust_weathered(ob, name, base, res=1024, k=1.0, hmax=2.0, less=0.0, grime=('
     L.new(ramp.outputs['Color'], rg.inputs['Value']); L.new(rg.outputs['Result'], bsdf.inputs['Roughness'])
     mt = N.new('ShaderNodeMapRange'); mt.inputs['To Min'].default_value = .3; mt.inputs['To Max'].default_value = .05
     L.new(ramp.outputs['Color'], mt.inputs['Value']); L.new(mt.outputs['Result'], bsdf.inputs['Metallic'])
-    hs = N.new('ShaderNodeMath'); hs.operation = 'ADD'; L.new(st.outputs['Fac'], hs.inputs[0]); L.new(ramp.outputs['Color'], hs.inputs[1])
+    hs = N.new('ShaderNodeMath'); hs.operation = 'ADD'; L.new(mul(nz2.outputs['Fac'], .25), hs.inputs[0]); L.new(ramp.outputs['Color'], hs.inputs[1])   # 凹凸は、細かいざらつきとさびのふくらみだけ（すじを彫ると木目に見える）
     bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = .6; bump.inputs['Distance'].default_value = .01; L.new(hs.outputs[0], bump.inputs['Height']); L.new(bump.outputs[0], bsdf.inputs['Normal'])
     # 焼く先の画像
     ob.data.materials.clear(); ob.data.materials.append(m)

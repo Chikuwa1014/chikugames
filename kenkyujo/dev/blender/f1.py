@@ -21,7 +21,7 @@ b1.py の道具（clean_bake・Ms）を使う。"""
 import sys, math, random, os
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from b1 import *
-from furniture import tube
+from furniture import tube, lump
 
 random.seed(7)
 CREAM = '#efe6d2'
@@ -50,19 +50,22 @@ def M2():
 
 # ---------- 下地の色（clean_bake の colfn） ----------
 def wood_fn(light='#dcb680', dark='#a9773f', grain='x', rings=7., seed=0.):
-    """明るい木目。grain：'x'＝横目、'z'＝縦目"""
+    """明るい木目の化粧板。grain：'x'＝横目、'z'＝縦目。木目の方向に長くのばした 3 つのノイズ（ゆるい濃淡・年輪のすじ・細い導管）を重ねる。
+    （前は輪の波 TexWave で、太い波形が並んで波板のように見えた。2026-12-25）rings は年輪のすじの細かさ"""
     def f(c):
-        N, L, tc, mix = c['N'], c['L'], c['tc'], c['mix']
+        N, L, tc, mix, mul, ramp = c['N'], c['L'], c['tc'], c['mix'], c['mul'], c['ramp']
         mp = N.new('ShaderNodeMapping'); mp.inputs['Location'].default_value = (seed, seed * .6, seed * 1.4); L.new(tc.outputs[0], mp.inputs['Vector'])
-        w = N.new('ShaderNodeTexWave'); w.wave_type = 'RINGS'; w.rings_direction = 'X' if grain == 'x' else 'Z'; w.wave_profile = 'SAW'
-        w.inputs['Scale'].default_value = rings; w.inputs['Distortion'].default_value = 3.2; w.inputs['Detail'].default_value = 3; w.inputs['Detail Scale'].default_value = 2.2
-        L.new(mp.outputs[0], w.inputs['Vector'])
-        st = N.new('ShaderNodeMapping'); st.inputs['Scale'].default_value = (.5, 34, 34) if grain == 'x' else (34, 34, .5)
-        L.new(mp.outputs[0], st.inputs['Vector'])
-        sn = N.new('ShaderNodeTexNoise'); sn.inputs['Scale'].default_value = 1.0; sn.inputs['Detail'].default_value = 5; L.new(st.outputs[0], sn.inputs['Vector'])
-        sr = c['ramp'](sn.outputs['Fac'], .38, .68)
-        base = mix(w.outputs['Fac'], (*hexc(light), 1), (*hexc(dark), 1))
-        return mix(c['mul'](sr.outputs['Color'], .55), base, (*hexc('#8a5c2c'), 1))
+        def stretched(along, across, det, rg=.5, dist=0.):
+            s = N.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (along, across, across) if grain == 'x' else (across, across, along)
+            L.new(mp.outputs[0], s.inputs['Vector'])
+            n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = det; n.inputs['Roughness'].default_value = rg; n.inputs['Distortion'].default_value = dist
+            L.new(s.outputs[0], n.inputs['Vector']); return n.outputs['Fac']
+        broad = ramp(stretched(.5, 3.5, 2), .3, .7).outputs['Color']
+        ring = ramp(stretched(.7, rings * 2.6, 5, .62, .35), .36, .68).outputs['Color']
+        pore = ramp(stretched(3.5, 150, 2), .56, .74).outputs['Color']
+        c0 = mix(mul(broad, .45), (*hexc(light), 1), (*hexc(dark), 1))
+        c1 = mix(mul(ring, .55), c0, (*hexc(dark), 1))
+        return mix(mul(pore, .35), c1, (*hexc('#6e4822'), 1))
     return f
 
 def marble_fn(base='#f0e8d6', vein='#b3a78d'):
@@ -194,8 +197,12 @@ def plant(kind):
     reset(); m = M2(); name = 'plant_' + kind
     pot = [cone('pot', .17, .245, .46, (0, 0, .25), m['cream'], 30, .006), cyl('saucer', .24, .03, (0, 0, .015), m['cream'], seg=30, bevel=.004)]
     clean_bake(pot, 'mat_pot_' + kind, CREAM, 512, k=1.6, hmax=.6, seed=17.1 if kind == 'a' else 19.3, blood=.4, dust=.8, rough=.35)
-    cyl('rim', .253, .02, (0, 0, .48), m['brass'], seg=30, bevel=.003)
-    cyl('soil', .225, .02, (0, 0, .47), m['soil'], seg=24, bevel=0)
+    torus('rim', .243, .009, (0, 0, .48), m['brass'])          # ふちの輪（前は板だったので、土が真ちゅうの板に見えた）
+    cyl('soil_flat', .233, .008, (0, 0, .4795), m['soil'], seg=30, bevel=0)
+    soil = lump('soil', (0, 0, .476), .2, 1, 1, .1, 5.3 if kind == 'a' else 8.1, .14, 3); soil.data.materials.append(m['soil'])
+    for i in range(26):                                          # 土の上の小石
+        a, q = i * 2.4, .2 * math.sqrt((i + .5) / 26)
+        st = lump('peb', (math.cos(a) * q, math.sin(a) * q, .49), random.uniform(.009, .017), 1, 1, .6, i * 1.7, .3, 1); st.data.materials.append(m['dkst'] if i % 3 else m['cream'])
     lv = []
     if kind == 'a':   # ゴムの木風：太めの茎に、幅広の葉が互い違い
         tube('stem', (0, 0, .47), (0, 0, 1.12), .016, m['wood'], 8)
@@ -351,24 +358,28 @@ def stairs_up():
 
 # ---------- バリケード ----------
 def barricade():
+    """階段の踊り場をふさぐ家具の山。実物の大きさ（ゲームでは縮めずに置く）。幅 1.4・高さ 1.42 におさめる。
+    下に横倒しの机（天板が正面）と引き出し、その上にさかさまの机、脚のあいだに寝かせた事務いす、正面に板 2 枚"""
     reset(); m = M2()
-    ps = []
-    # 横に倒した机（天板が正面を向く）
-    ps.append(cube('deskA', (1.5, .05, .78), (-.1, .16, .46), m['white'], .01, rot=(math.radians(-6), 0, math.radians(3))))
-    for sx in (-1, 1): ps.append(cube('legA', (.04, .66, .72), (-.1 + sx * .68, .5, .46), m['white'], .006, rot=(0, 0, math.radians(3))))
-    # さかさまに乗せた机
-    ps.append(cube('deskB', (1.46, .8, .045), (.15, .38, 1.2), m['white'], .01, rot=(math.radians(10), math.radians(-5), math.radians(-8))))
-    for sx in (-1, 1): ps.append(cube('legB', (.04, .7, .62), (.15 + sx * .66, .38, 1.55), m['white'], .006, rot=(math.radians(10), math.radians(-5), math.radians(-8))))
-    ps.append(cube('deskC', (.9, .6, .04), (.62, .28, .45), m['white'], .008, rot=(0, math.radians(90), math.radians(12))))
-    ps.append(cube('cab', (.45, .62, .6), (-.7, .26, .3), m['white'], .01, rot=(0, 0, math.radians(-4))))
+    ps = [cube('deskA', (1.3, .04, .7), (-.02, .0, .35), m['white'], .008)]                      # 横倒しの机：天板
+    for sx in (-1, 1): ps.append(cube('legA', (.04, .66, .6), (-.02 + sx * .6, .35, .34), m['white'], .006))
+    ps.append(cube('modA', (1.16, .5, .02), (-.02, .3, .6), m['white'], .004))
+    ps.append(cube('cab', (.42, .5, .7), (-.36, .98, .35), m['white'], .01, rot=(0, 0, math.radians(-7))))   # 引き出しの箱（奥）
+    a = math.radians(3)
+    ps.append(cube('deskB', (1.28, .62, .035), (.03, .36, .72), m['white'], .008, rot=(0, 0, a)))   # さかさまの机：天板は A のふちの上
+    for sx in (-1, 1): ps.append(cube('legB', (.035, .56, .56), (.03 + sx * .6 * math.cos(a), .36 + sx * .6 * math.sin(a), 1.015), m['white'], .006, rot=(0, 0, a)))
+    ps.append(cube('modB', (1.16, .02, .3), (.01, .62, .885), m['white'], .004, rot=(0, 0, a)))
     clean_bake(ps, 'mat_barr_desk', '#ece8dc', 512, k=.9, hmax=1.8, seed=39.4, blood=1.4, dust=1.4, rough=.45)
-    # 板
-    cube('plank1', (.14, .03, 1.7), (-.35, .06, .95), m['wood'], .004, rot=(0, math.radians(26), 0))
-    cube('plank2', (.14, .03, 1.5), (.55, .08, .8), m['wood'], .004, rot=(0, math.radians(-34), 0))
-    ochair(m, -.5, .5, math.radians(200), (math.radians(78), math.radians(10)), z0=1.45)
-    ochair(m, .55, .34, math.radians(60), (math.radians(-64), math.radians(-8)), z0=.95)
-    ochair(m, .0, .65, math.radians(-30), (math.radians(20), math.radians(70)), z0=.55)
-    export('barricade'); preview('barricade', 5.4, (0, .3, 1.0), -25, 12)
+    for i, z in enumerate((.16, .38, .6)):
+        cube('cdr', (.36, .012, .19), (-.42 + .0, .728, z - .02), m['cream'], .004, rot=(0, 0, math.radians(-7)))
+    ochair(m, -.5, .3, math.radians(88), (math.radians(90), 0), z0=1.045)      # 背もたれを下にして寝かせたいす（さかさまの机の上）
+    ochair(m, .32, 1.02, math.radians(170), (0, 0), z0=0)                       # 奥に立ったいす
+    # 正面の板：横倒しの机の天板に打ちつけた筋かい
+    pk = [cube('plank1', (.13, .025, 1.5), (-.02, -.034, .62), m['wood'], .004, rot=(0, math.radians(58), 0)),
+          cube('plank2', (.13, .025, 1.45), (.0, -.06, .55), m['wood'], .004, rot=(0, math.radians(-62), 0))]
+    clean_bake(pk, 'mat_barr_plank', '#a9783f', 256, k=1.4, hmax=1.4, seed=40.8, blood=.6, dust=1.0, rough=.7, colfn=wood_fn('#b98a54', '#7d5630', grain='x', rings=7., seed=2.))
+    for x, z in ((-.5, .32), (.48, .9), (-.5, .82), (.5, .28)): cyl('nail', .009, .008, (x, -.076, z), m['steel'], rot=(math.pi / 2, 0, 0), seg=8, bevel=0)
+    export('barricade'); preview('barricade', 4.6, (0, .4, .7), -25, 14)
 
 # ---------- 地下へ下りる階段の穴 ----------
 def stairs_down():
@@ -421,7 +432,7 @@ def secmon():
 
 def secpanel():
     reset(); m = M2()
-    ps = [cube('body', (.7, .5, 1.1), (0, 0, .55), m['dkst'], .012), cube('top', (.72, .52, .03), (0, 0, 1.085), m['dkst'], .01)]
+    ps = [cube('body', (.7, .5, 1.1), (0, 0, .55), m['dkst'], .012), cube('top', (.72, .52, .03), (0, 0, 1.092), m['dkst'], .01)]
     clean_bake(ps, 'mat_secpanel', '#46524c', 512, k=1.2, hmax=1.2, seed=43.7, blood=1.3, dust=1.1, rough=.5, bumpk=.6)
     fy = -.25
     cube('door', (.62, .012, 1.02), (0, fy - .006, .55), m['dkst'], .006); cube('seam', (.003, .014, 1.0), (0, fy - .01, .55), m['dk'], 0)
@@ -431,16 +442,15 @@ def secpanel():
     for gx in (-.16, .16):
         cyl('gauge_r', .075, .02, (gx, fy - .02, .68), m['brass'], rot=(math.pi / 2, 0, 0), seg=24, bevel=.003)
         cyl('gauge_f', .062, .006, (gx, fy - .032, .68), m['paper'], rot=(math.pi / 2, 0, 0), seg=24, bevel=0)
-        tube('needle', (gx, fy - .036, .68), (gx + .03, fy - .036, .72), .003, m['dk'], 6)
+        tube('needle', (gx, fy - .037, .68), (gx + .028, fy - .037, .717), .002, m['dk'], 6)
     cube('slot', (.24, .02, .1), (0, fy - .02, .44), m['dk'], .004); cube('lever', (.04, .06, .18), (0, fy - .05, .44), m['redled'], .006)
     cyl('leverk', .03, .03, (0, fy - .085, .52), m['redled'], rot=(math.pi / 2, 0, 0), seg=14, bevel=.004)
-    cyl('keyh', .035, .01, (-.2, fy - .016, .3), m['brass'], rot=(math.pi / 2, 0, 0), seg=18, bevel=0); cube('keyslot', (.008, .006, .028), (-.2, fy - .023, .3), m['dk'], 0)
-    for i in range(7):
-        cube('warn', (.05, .004, .06), (.07 + i * .045, fy - .017, .26), m['yellow'] if i % 2 == 0 else m['dk'], 0, rot=(0, math.radians(25), 0))
-    cube('warn_frame', (.34, .004, .09), (.17, fy - .014, .26), m['dk'], 0)
+    cyl('keyh', .035, .01, (-.2, fy - .016, .26), m['brass'], rot=(math.pi / 2, 0, 0), seg=18, bevel=0); cube('keyslot', (.008, .006, .028), (-.2, fy - .023, .26), m['dk'], 0)
+    cube('warn_frame', (.36, .006, .1), (.1, fy - .013, .26), m['dk'], 0)
+    hazard(.34, .08, (.1, fy - .017, .26), pitch=.075)
     cube('base', (.74, .54, .04), (0, 0, .02), m['dk'], .004)
     cyl('lamp_seat', .05, .01, (0, 0, 1.105), m['steel'], seg=16, bevel=0)
-    for z in (.6, .35): cube('vent', (.2, .004, .006), (.25, fy - .013, z), m['dk'], 0)
+    for z in (.6, .35): cube('vent', (.14, .004, .006), (.21, fy - .013, z), m['dk'], 0)
     export('secpanel'); preview('secpanel', 3.0, (0, 0, .6), -32, 14)
 
 def desk_sec():

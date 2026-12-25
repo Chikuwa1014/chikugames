@@ -284,14 +284,30 @@ def extinguisher():
     cube('handle', (.15, .025, .018), (.0, 0, .612), blk, .004, rot=(0, math.radians(-8), 0))
     cube('lever', (.12, .02, .014), (.0, 0, .583), blk, .003, rot=(0, math.radians(14), 0))
     cyl('gauge', .024, .012, (.0, -.045, .56), gold, rot=(math.pi / 2, 0, 0), seg=14, bevel=0)
-    tube('hose1', (.04, 0, .56), (.1, -.02, .5), .011, blk, 8); tube('hose2', (.1, -.02, .5), (.1, -.07, .33), .011, blk, 8)
-    tube('hose3', (.1, -.07, .33), (.03, -.082, .28), .011, blk, 8); cyl('nozzle', .018, .05, (.025, -.083, .275), blk, rot=(0, math.radians(90), 0), seg=10, bevel=.002)
+    # ホース：弁の右から出て、なめらかに曲がり、胴の右わきにそって下がる（正面の文字にかからない）。先はノズルの口金で受ける
+    from furniture import wire
+    ctl = [Vector(p) for p in ((.04, 0, .565), (.085, 0, .57), (.112, 0, .54), (.114, 0, .47), (.1, 0, .38), (.096, 0, .28), (.096, 0, .2))]
+    pts = []
+    for i in range(len(ctl) - 1):
+        p0, p1, p2, p3 = ctl[max(i - 1, 0)], ctl[i], ctl[i + 1], ctl[min(i + 2, len(ctl) - 1)]
+        for k in range(5):
+            t = k / 5; pts.append(.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    pts.append(ctl[-1]); wire('hose', pts, .0105, hexc('#17181a'))
+    cone_ = bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=.019, radius2=.012, depth=.1, location=(.096, 0, .16)); nz = bpy.context.active_object; finish(nz, blk, .001)
+    cube('hclip', (.05, .03, .014), (.078, 0, .3), blk, .002)
     im = ext_img(); p = '/tmp/ext_label.png'; im.save(p); bim = bpy.data.images.load(p); bim.pack()
     lm = bpy.data.materials.new('mat_ext_label'); lm.use_nodes = True
     b = lm.node_tree.nodes['Principled BSDF']; t = lm.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bim
     lm.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -.0762, .26), rotation=(math.pi / 2, 0, 0))
-    pl = bpy.context.active_object; pl.name = 'label'; pl.scale = (.1, .136, 1); bpy.ops.object.transform_apply(scale=True); pl.data.materials.append(lm)
+    n, half, R = 12, .72, .0757; vs, fs = [], []      # 胴の丸みにそったラベル（前は平らな板で、両はしが浮いていた）
+    for i in range(n + 1):
+        a = -half + 2 * half * i / n
+        for z in (.19, .33): vs.append((math.sin(a) * R, -math.cos(a) * R, z))
+    for i in range(n): fs.append((i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1))
+    me = bpy.data.meshes.new('label'); me.from_pydata(vs, [], fs); uv = me.uv_layers.new()
+    for lp in me.loops: uv.data[lp.index].uv = (lp.vertex_index // 2 / n, lp.vertex_index % 2)
+    pl = bpy.data.objects.new('label', me); bpy.context.scene.collection.objects.link(pl); me.materials.append(lm)
+    for p_ in me.polygons: p_.use_smooth = True
     export('extinguisher')
 
 def look(name, dist, target, az, el):

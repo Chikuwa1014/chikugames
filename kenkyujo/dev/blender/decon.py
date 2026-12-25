@@ -47,10 +47,7 @@ def decon_panel():
     dark = mat('mat_dark_d', hexc('#101112'), .4)
     ylw = mat('mat_ylw', hexc('#c9a21a'), .5)
     # 上の黄黒の斜め帯
-    for i in range(10):
-        cube('hz', (.032, .004, .055), (-W / 2 + .03 + i * .055, -D - .008, H / 2 - .035), ylw if i % 2 else dark, bevel=0, rot=(0, .6, 0)) if False else None
-    for i in range(9):
-        cube('hz', (.03, .004, .052), (-.24 + i * .06, -D - .008, H / 2 - .035), ylw if i % 2 == 0 else dark, bevel=0)
+    hazard(W - .02, .052, (0, -D - .008, H / 2 - .035), pitch=.075)
     # ボタンのくぼみ、黄色い枠、赤い大きな非常ボタン
     cyl('well', .1, .02, (0, -D - .004, -.02), dark, rot=rotx(), seg=32, bevel=0)
     torus('ring', .095, .012, (0, -D - .014, -.02), ylw, rot=rotx())

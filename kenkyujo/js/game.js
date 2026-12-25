@@ -43,6 +43,8 @@
     const t = new B.DynamicTexture(name, 256, scene, true);
     draw(t.getContext()); t.update();
     t.uScale = u; t.vScale = v;
+    t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;   // DynamicTexture ははじめ「くり返さない」なので、模様が 1 枚ぶんで切れてしまう
+    t.anisotropicFilteringLevel = 4;
     return t;
   }
   const floorTex = tex('floor', x => {
@@ -61,7 +63,7 @@
     x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 188, 256, 3);
     for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(20,10,5,.35)'; x.fillRect(rnd(0, 256), rnd(0, 190), 2, rnd(30, 120)); }
     for (let i = 0; i < 9; i++) { const bx = rnd(0, 256), by = rnd(0, 120), bl = rnd(30, 150); x.fillStyle = 'rgba(95,8,8,.55)'; x.fillRect(bx, by, rnd(2, 4), bl); x.beginPath(); x.arc(bx + 1, by + bl, rnd(2, 4), 0, 7); x.fill(); }   // 血の垂れた跡
-  }, 1, 1.5);
+  }, 1, 1);
 
   const mats = [];
   function mat(name, o) {
@@ -121,7 +123,7 @@
     x.fillStyle = '#4b5256'; x.fillRect(0, 180, 256, 76);                                                             // 腰から下の鋼板
     for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#1a1a14' : '#b8952a'; x.beginPath(); x.moveTo(i * 20, 176); x.lineTo(i * 20 + 20, 176); x.lineTo(i * 20 + 10, 184); x.lineTo(i * 20 - 10, 184); x.fill(); }   // 注意の縞
     for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(90,12,10,.45)'; x.fillRect(rnd(0, 256), rnd(0, 150), rnd(2, 3), rnd(20, 90)); }
-  }, 1, 1.5);
+  }, 1, 1);
   const floorTex2 = tex('floor2', x => {
     x.fillStyle = '#3c4043'; x.fillRect(0, 0, 256, 256);
     x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, 0, 256, 3); x.fillRect(0, 0, 3, 256);
@@ -134,8 +136,7 @@
     x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, 0, 256, 1); x.fillRect(127, 0, 1, 256);
     x.fillStyle = '#2a7bd6'; x.fillRect(0, 150, 256, 6); x.fillStyle = '#8fc4ff'; x.fillRect(0, 158, 256, 2);
     x.fillStyle = '#d4dade'; x.fillRect(0, 226, 256, 30);
-    for (let i = 0; i < 3; i++) { x.fillStyle = 'rgba(120,10,10,.25)'; x.fillRect(rnd(0, 256), rnd(160, 220), rnd(2, 3), rnd(10, 40)); }
-  }, 1, 1.5);
+  }, 1, 1);
   const floorTex3 = tex('floor3', x => {
     x.fillStyle = '#d9dde0'; x.fillRect(0, 0, 256, 256);
     x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 0, 256, 2); x.fillRect(0, 0, 2, 256); x.fillRect(127, 0, 1, 256); x.fillRect(0, 127, 256, 1);
@@ -148,7 +149,7 @@
     for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(60,35,15,${rnd(.05, .2)})`; x.fillRect(0, 170 + rnd(0, 86), 256, 1); }
     x.fillStyle = '#6b4526'; x.fillRect(0, 166, 256, 5);
     x.fillStyle = 'rgba(0,0,0,.06)'; x.fillRect(127, 0, 1, 166);
-  }, 1, 1.5);
+  }, 1, 1);
   const floorTex4 = tex('floor4', x => {
     x.fillStyle = '#b89a76'; x.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 8; i++) { x.fillStyle = `hsl(30,30%,${rnd(48, 58)}%)`; x.fillRect(0, i * 32 + 1, 256, 30); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, i * 32, 256, 1); x.fillRect(rnd(0, 256), i * 32, 1, 32); }
@@ -161,7 +162,7 @@
     for (const r of cutRect([{ xa: 0, xb: COLS * C, za, zb }], holeF)) {
       const w = r.xb - r.xa, h = r.zb - r.za, g = B.MeshBuilder.CreateGround('groundF', { width: w, height: h }, scene);
       g.position.set((r.xa + r.xb) / 2, .003, (r.za + r.zb) / 2);
-      const uv = Array.from(g.getVerticesData(B.VertexBuffer.UVKind)); for (let i = 0; i < uv.length; i += 2) { uv[i] *= w / C; uv[i + 1] *= h / C; }
+      const uv = Array.from(g.getVerticesData(B.VertexBuffer.UVKind)); for (let i = 0; i < uv.length; i += 2) { uv[i] = (uv[i] * w + r.xa) / C; uv[i + 1] = (uv[i + 1] * h + r.za) / C; }
       g.setVerticesData(B.VertexBuffer.UVKind, uv);
       g.material = fm; g.receiveShadows = true;
     }
@@ -190,18 +191,36 @@
     if (!open) return;
     const w = B.MeshBuilder.CreateBox('w', { size: C, height: T.wallH }, scene);
     const p = SY.cellPos(col, row); w.position.set(p.x, T.wallH / 2, p.z);
-    [walls, walls2, walls3, walls4][SY.floorOf(row) - 1].push(w);
+    const ofFloor = [walls, walls2, walls3, walls4], fl = SY.floorOf(row);
+    ofFloor[fl - 1].push(w);
+    if (row && SY.floorOf(row - 1) !== fl) {   // 階の境の壁：北がわの面は、となりの階（番号が 1 つ小さい階）の模様にする
+      const skin = B.MeshBuilder.CreateBox('w', { width: C, height: T.wallH, depth: .006 }, scene);
+      skin.position.set(p.x, T.wallH / 2, p.z + C / 2); ofFloor[fl - 2].push(skin);
+    }
   }));
+  const glassFrM = mat('glassFrM', { color: hex('#e4e9ec'), spec: new C3(.2, .2, .2) });
   // ガラスの壁（g）：向こうが見える。ちくわ君からも見える
   SY.MAP.forEach((line, row) => [...line].forEach((ch, col) => {
     if (ch !== 'g') return;
     const p = SY.cellPos(col, row), w = B.MeshBuilder.CreateBox('glassWall', { width: C, height: T.wallH, depth: .06 }, scene);
     w.position.set(p.x, T.wallH / 2, p.z); w.material = glassW; w.checkCollisions = true; w.isPickable = false;
-    const fr = B.MeshBuilder.CreateBox('glassFrame', { width: C, height: .08, depth: .1 }, scene); fr.position.set(p.x, T.wallH - .04, p.z); fr.material = wallM3;
+    const fr = B.MeshBuilder.CreateBox('glassFrame', { width: C, height: .08, depth: .1 }, scene); fr.position.set(p.x, T.wallH - .04, p.z); fr.material = glassFrM;
     const fr2 = fr.clone('glassFrame2'); fr2.position.y = .04;
   }));
+  /* 壁の模様の向きをそろえる：箱の UV は面ごとに向きがちがう（北の面は上下逆、東西の面は横倒し）ので、面の向きと高さから作り直す。
+     横は 2m で 1 枚、縦は壁の高さで 1 枚。V は 1＝天井・0＝床。wallM・wallM2 は surfaces.js の画像（上下を返さずに読む）なので逆にする。 */
+  function wallUV(me, photo) {
+    const P = me.getVerticesData(B.VertexBuffer.PositionKind), N = me.getVerticesData(B.VertexBuffer.NormalKind), U = Array.from(me.getVerticesData(B.VertexBuffer.UVKind));
+    for (let i = 0; i < N.length / 3; i++) {
+      if (Math.abs(N[i * 3 + 1]) > .5) continue;
+      const v = (P[i * 3 + 1] + me.position.y) / T.wallH;
+      U[i * 2] = (Math.abs(N[i * 3]) > .5 ? P[i * 3 + 2] + me.position.z : P[i * 3] + me.position.x) / C; U[i * 2 + 1] = photo ? 1 - v : v;
+    }
+    me.setVerticesData(B.VertexBuffer.UVKind, U);
+  }
   for (const [ws, wm] of [[walls, wallM], [walls2, wallM2], [walls3, wallM3], [walls4, wallM4]]) {
     const wallMesh = B.Mesh.MergeMeshes(ws, true, true);
+    wallUV(wallMesh, wm === wallM || wm === wallM2);
     wallMesh.material = wm; wallMesh.checkCollisions = true; wallMesh.receiveShadows = true;
   }
 
@@ -247,6 +266,7 @@
         if (typeof sg !== 'undefined' && sg) sg.addShadowCaster(me);
       });
       hide.forEach(h => { h.visibility = 0; const ci = casters.indexOf(h); if (ci >= 0) casters.splice(ci, 1); if (typeof sg !== 'undefined' && sg) sg.removeShadowCaster(h); });
+      if (o.shadow !== false) footShadow(holder, r.meshes);
       if (o.onLoad) o.onLoad(r);
     }).catch(e => console.warn('GLB を読めませんでした', file, e));
     return holder;
@@ -270,9 +290,33 @@
         if (o.shadow !== false && typeof sg !== 'undefined' && sg) sg.addShadowCaster(me);   // 枠などは影を落とさない（重さの手当て）
       }); });
       hide.forEach(h => { h.visibility = 0; const ci = casters.indexOf(h); if (ci >= 0) casters.splice(ci, 1); if (typeof sg !== 'undefined' && sg) sg.removeShadowCaster(h); });
+      if (o.shadow !== false) footShadow(holder, inst.rootNodes.flatMap(rn => rn.getChildMeshes()));
       if (o.onLoad) o.onLoad(inst);
     }).catch(e => console.warn('GLB を読めませんでした', file, e));
     return holder;
+  }
+
+  /* 床に置いた物の足もとの影（やわらかい黒いにじみ）。1 枚の板を複製するので、描く手間はほとんど増えない。
+     床から浮いた物・平らな物・大きい部屋の部品（4m 以上）・扉などの子・チュートリアルの部屋（x が大きい）には付けない。 */
+  const footSrc = B.MeshBuilder.CreateGround('foot', { width: 1, height: 1 }, scene);
+  { const t = new B.DynamicTexture('footT', { width: 128, height: 128 }, scene, true), c = t.getContext(), im = c.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const f = v => { const q = Math.min(1, (1 - Math.abs(v / 63.5 - 1)) / .34); return q * q * (3 - 2 * q); }; im.data[(y * 128 + x) * 4 + 3] = 255 * f(x) * f(y); }
+    c.putImageData(im, 0, 0); t.hasAlpha = true; t.update();
+    const m = mat('footM', { color: C3.Black() }); m.opacityTexture = t; m.alpha = .62; m.disableLighting = true; footSrc.material = m; footSrc.isVisible = false; footSrc.isPickable = false; }
+  function footShadow(holder, meshes) {
+    if (holder.parent || holder.isDisposed() || holder.position.x > 300 || Math.abs(holder.position.y) > .9) return;
+    const inv = B.Matrix.Invert(holder.computeWorldMatrix(true)), mn = new V3(9, 9, 9), mx = new V3(-9, -9, -9), v = new V3();
+    meshes.forEach(me => {
+      if (!me.getTotalVertices || !me.getTotalVertices()) return;
+      const w = me.computeWorldMatrix(true).multiply(inv), bb = me.getBoundingInfo().boundingBox, a = new V3(9, 9, 9), z = new V3(-9, -9, -9);
+      bb.vectors.forEach(p => { V3.TransformCoordinatesToRef(p, w, v); a.minimizeInPlace(v); z.maximizeInPlace(v); });
+      if (z.y - a.y < .02) return;   // 水たまりなどの平らな物は数えない
+      mn.minimizeInPlace(a); mx.maximizeInPlace(z);
+    });
+    const s = holder.scaling.y, w = mx.x - mn.x, d = mx.z - mn.z, y0 = holder.position.y + mn.y * s;
+    if (y0 > .1 || y0 < -.3 || (mx.y - mn.y) * s < .05 || w <= 0 || Math.max(w, d) * s > 4) return;
+    const f = footSrc.createInstance('foot'), pad = Math.min(.36, .08 + Math.min(w, d) * .3);
+    f.parent = holder; f.position.set((mn.x + mx.x) / 2, (.008 - holder.position.y) / s, (mn.z + mx.z) / 2); f.scaling.set(w + pad, 1, d + pad); f.isPickable = false;
   }
 
   // 監禁部屋：ベッド・鎖・バケツ・カレンダー
@@ -293,6 +337,7 @@
   p = at(3, 3, .2, .2);
   const bucket = B.MeshBuilder.CreateCylinder('bucket', { height: .35, diameterTop: .36, diameterBottom: .28 }, scene);
   bucket.material = metal; bucket.position.set(p.x, .175, p.z); bucket.metadata = { kind: 'bucket' }; targets.push(bucket); casters.push(bucket);
+  placeGLB('bucket.glb', p.x, 0, p.z, 2.2, [bucket]);
   hitbox(.8, .7, .8, p.x, .35, p.z, { kind: 'bucket' });
   p = at(2, 1, 0, -.49);
   const cal = B.MeshBuilder.CreatePlane('cal', { width: .4, height: .55, sideOrientation: B.Mesh.DOUBLESIDE }, scene);
@@ -372,9 +417,13 @@
       else if (mn === 'mat_glass' || mn === 'mat_glass_shard') k = 4;
       if (k < 0) return;
       src.alphaIndex = k; me.alphaIndex = k;
-      if (k === 4 && me.material && !me.material._glassFix) {   // ガラスが見えにくいので、少し濃く・ほのかに光らせて割れ目を見せる
-        const gm = me.material; gm._glassFix = true; gm.alpha = Math.max(gm.alpha, mn === 'mat_glass_shard' ? .7 : .46);
-        if (gm.emissiveColor) gm.emissiveColor = new C3(.05, .08, .06); if ('roughness' in gm) gm.roughness = Math.min(gm.roughness == null ? 1 : gm.roughness, .08);
+      const gm = me.material;
+      if (gm && gm.albedoColor && !gm._glassFix) {   // 白飛びを防ぐ：ガラスと液は、当たった光をそのまま明るい面にしない（色を暗くし、ふちほど濃く見せる）
+        gm._glassFix = true; gm.useRadianceOverAlpha = gm.useSpecularOverAlpha = false;
+        if (k === 4) {
+          gm.albedoColor = new C3(.05, .09, .07); gm.alpha = mn === 'mat_glass_shard' ? .5 : .3; gm.emissiveColor = new C3(.03, .06, .045); gm.roughness = .12;
+          gm.useAlphaFresnel = true;
+        } else if (mn !== 'mat_bubbles') gm.albedoColor = gm.albedoColor.scale(.4);
       }
       if (typeof sg !== 'undefined' && sg) sg.removeShadowCaster(me);
       if (glow && me.material && (mn === 'mat_liquid' || mn === 'mat_spill') && !glow.some(g => g.m === me.material)) glow.push({ m: me.material, base: me.material.emissiveColor.clone() });
@@ -449,11 +498,13 @@
     const vert = (line[col - 1] || '#') !== '#' && (line[col + 1] || '#') !== '#';   // 左右が部屋＝縦の壁の扉（β0.8.0 の H）
     // 扉の両わきと上の壁（通り道は幅 1.2m・高さ 2.2m）
     for (const sx of [-1, 1]) {
-      if (vert) box(C, T.wallH, (C - 1.2) / 2, wM, q.x, T.wallH / 2, q.z + sx * (C + 1.2) / 4, { solid: true, cast: false });
-      else box((C - 1.2) / 2, T.wallH, C, wM, q.x + sx * (C + 1.2) / 4, T.wallH / 2, q.z, { solid: true, cast: false });
+      const jamb = vert ? box(C, T.wallH, (C - 1.2) / 2, wM, q.x, T.wallH / 2, q.z + sx * (C + 1.2) / 4, { solid: true, cast: false })
+        : box((C - 1.2) / 2, T.wallH, C, wM, q.x + sx * (C + 1.2) / 4, T.wallH / 2, q.z, { solid: true, cast: false });
+      wallUV(jamb, fl <= 2);
     }
-    if (vert) box(C, T.wallH - 2.2, 1.2, wM, q.x, 2.2 + (T.wallH - 2.2) / 2, q.z, { cast: false });
-    else box(1.2, T.wallH - 2.2, C, fl === 2 ? stripeM : wM, q.x, 2.2 + (T.wallH - 2.2) / 2, q.z, { cast: false });
+    const lintel = vert ? box(C, T.wallH - 2.2, 1.2, wM, q.x, 2.2 + (T.wallH - 2.2) / 2, q.z, { cast: false })
+      : box(1.2, T.wallH - 2.2, C, fl === 2 ? stripeM : wM, q.x, 2.2 + (T.wallH - 2.2) / 2, q.z, { cast: false });
+    if (vert || fl !== 2) wallUV(lintel, fl <= 2);
     const hinge = new B.TransformNode('hinge', scene), base = vert ? Math.PI / 2 : 0;
     if (vert) hinge.position.set(q.x, 0, q.z + .6); else hinge.position.set(q.x - .6, 0, q.z);
     hinge.rotation.y = base;
@@ -543,11 +594,13 @@
       bx(.06, .09, .015, pm('omaM', { color: hex('#b8222a'), emissive: hex('#4a0a0e') }), 0, .045, 0).rotation.x = -1.2;
     }
     parts.forEach(m => { m.isPickable = false; casters.push(m); });
+    // Blender 製（dev/blender/gear.py）。読めたら上の仮の形を隠す。暗い所でも形が分かるように、ほんの少しだけ光らせる
+    const gh = placeGLB(g.bat ? 'gear_bat.glb' : `gear_${g.gear}.glb`, q.x, y, q.z, Math.random() * 6.28, parts, { onLoad: r => r.meshes.forEach(me => { const mm = me.material; if (mm && mm.albedoColor && mm.emissiveColor && !mm.emissiveTexture && mm.emissiveColor.r + mm.emissiveColor.g + mm.emissiveColor.b < .01) { mm.emissiveTexture = mm.albedoTexture; mm.emissiveColor = mm.albedoTexture ? new C3(.05, .05, .05) : mm.albedoColor.scale(.05); } }) });
     const meta = g.bat ? { kind: 'battery', id } : { kind: 'gear', id, gear: g.gear };
     const hb = hitbox(.5, .35, .5, q.x, y + .17, q.z, meta);
-    gears[id] = { parts, hb };
+    gears[id] = { parts, hb, gh };
   });
-  function dropGear(id) { const g = gears[id]; if (!g) return; g.parts.forEach(m => m.dispose()); g.hb.dispose(); delete gears[id]; }
+  function dropGear(id) { const g = gears[id]; if (!g) return; g.parts.forEach(m => m.dispose()); if (g.gh) g.gh.dispose(); g.hb.dispose(); delete gears[id]; }
 
 
   /* ---------- 地下2階の置き物 ---------- */
@@ -556,11 +609,16 @@
   const glassB = mat('glassB', { color: hex('#a8d8ff'), emissive: hex('#0c2a40'), alpha: .22, spec: new C3(.9, .9, .9) });
   const frostM = mat('frostM', { color: hex('#e4f4ff'), emissive: hex('#1c3446'), alpha: .5 });
   const corpseM = mat('corpseM', { color: hex('#3a444c'), emissive: hex('#06090c'), spec: new C3(.5, .55, .6) });
+  const screenM = mat('screenM', { color: hex('#121518'), spec: new C3(.2, .2, .2) });   // 画面のふち・裏（絵は screenOn）
   const hides = lockers.map(l => ({ x: l.x, z: l.z, ex: l.x + 1, ez: l.z, yaw: Math.PI / 2, what: 'ロッカー' }));
+  function fitFont(c, text, size, max) {   // 幅 max におさまる大きさの文字にする（端末で書体の幅がちがっても切れない）
+    const font = px => { c.font = `bold ${px}px "Hiragino Sans","Noto Sans JP",sans-serif`; };
+    font(size); const w = c.measureText(text).width; if (w > max) font(Math.floor(size * max / w));
+  }
   function sign(text, x, y, z, ry, w = 1.6, h = .4, fg = '#e8ecef', bg = '#283036') {   // 研究施設の表示板
-    const t = new B.DynamicTexture('sign', { width: 512, height: 128 }, scene, true), c = t.getContext();
-    c.fillStyle = bg; c.fillRect(0, 0, 512, 128); c.fillStyle = fg; c.font = 'bold 56px "Hiragino Sans","Noto Sans JP",sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 66); t.update();
+    const W = Math.round(128 * w / h), t = new B.DynamicTexture('sign', { width: W, height: 128 }, scene, true), c = t.getContext();   // 板と同じ縦横の比（文字がのびない）
+    c.fillStyle = bg; c.fillRect(0, 0, W, 128); c.fillStyle = fg; fitFont(c, text, 56, W - 40);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, 66); t.update();
     const m = mat('signM', { tex: t, emissive: new C3(.25, .25, .25) });
     const pl = B.MeshBuilder.CreatePlane('sign', { width: w, height: h }, scene); pl.material = m; pl.position.set(x, y, z); pl.rotation.y = ry; pl.isPickable = false;
     signs.push(pl);
@@ -646,11 +704,24 @@
     bp.position.set(q.x, 1.45, q.z - .004); bp.isPickable = false;
   });
   const noiseTex = mons[2];
+  // 画面の箱の前に、絵の出る面をはる（箱は暗いふち。調べる当たりは箱のまま）。side：-1＝箱の -z 側、1＝+z 側
+  function screenOn(b, w, h, d, side, draw) {
+    const W = 512, H = Math.round(512 * h / w), t = new B.DynamicTexture('scr', { width: W, height: H }, scene, true); draw(t.getContext(), W, H); t.update();
+    const m = mat('scrM', { color: C3.Black(), emissive: new C3(.82, .82, .82), tex: t }); m.disableLighting = true;
+    const pl = B.MeshBuilder.CreatePlane('scr', { width: w - .03, height: h - .03 }, scene); pl.material = m; pl.parent = b; pl.position.z = side * (d / 2 + .003); if (side > 0) pl.rotation.y = Math.PI; pl.isPickable = false;
+    signs.push(pl);   // にじませない（文字が読めるように）
+  }
   p = at(13, 16, .05, .05);
   const termBody = box(.7, 1.1, .5, steel, p.x, .55, p.z, { solid: true, kind: 'terminal' });
   placeGLB('terminal.glb', p.x, 0, p.z, 0, [termBody]);   // 画面の板（下の termScr）はゲーム側
-  const tScr = mat('tScrM', { color: C3.Black(), emissive: hex('#3aff7a') }); tScr.disableLighting = true;
-  const termScr = box(.5, .32, .02, tScr, p.x, 1.0, p.z + .26, { kind: 'terminal', cast: false }); termScr.rotation.x = -.5;
+  const termScr = box(.5, .32, .02, screenM, p.x, 1.0, p.z + .26, { kind: 'terminal', cast: false }); termScr.rotation.x = -.5;
+  screenOn(termScr, .5, .32, .02, 1, (c, W, H) => {   // 隔離区画のロックの画面（文は SY.TEXTS と同じ内容）
+    c.fillStyle = '#03120a'; c.fillRect(0, 0, W, H); c.fillStyle = '#4dff8a'; c.fillRect(14, 14, W - 28, 52); c.fillStyle = '#03120a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    fitFont(c, '隔離区画　ロック中', 34, W - 60); c.fillText('隔離区画　ロック中', W / 2, 41); c.fillStyle = '#4dff8a';
+    fitFont(c, '非常用暗証番号（4桁）を入力してください', 30, W - 40); c.fillText('非常用暗証番号（4桁）を入力してください', W / 2, 108);
+    c.strokeStyle = '#4dff8a'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.strokeRect(W / 2 - 172 + i * 92, 150, 68, 88); c.fillRect(W / 2 - 156 + i * 92, 220, 36, 5); }
+    c.font = '20px monospace,sans-serif'; c.fillText('B2-ISO / NERITECH SECURITY', W / 2, H - 36);
+  });
   hitbox(1.1, 1.4, 1.1, p.x, .7, p.z + .2, { kind: 'terminal' });
 
   // 中央通路：天井の配管・表示板
@@ -722,13 +793,13 @@
   const EXTRA_BLOCK = [];   // 敵がよけるマス（敵の節の BLOCK に足す）
   const whiteM = mat('whiteM', { color: hex('#f2f4f6'), spec: new C3(.3, .3, .3) }), blueM = mat('blueM', { color: hex('#2a7bd6'), emissive: hex('#0a2a55') });
   const woodL = mat('woodL', { color: hex('#9a6a40') }), leatherM = mat('leatherM', { color: hex('#3a2a22'), spec: new C3(.15, .15, .15) });
-  const leafM = mat('leafM', { color: hex('#2f6a32') }), screenM = mat('screenM', { color: C3.Black(), emissive: hex('#2a4a6a') });
+  const leafM = mat('leafM', { color: hex('#2f6a32') });
   function poster(lines, x, y, z, ry, w, h, meta, o = {}) {   // 文字の板（展示パネル・ホワイトボード・ロゴ）
     const t = new B.DynamicTexture('poster', { width: 512, height: Math.round(512 * h / w) }, scene, true), c = t.getContext(), H = Math.round(512 * h / w);
     c.fillStyle = o.bg || '#f6f8fa'; c.fillRect(0, 0, 512, H);
     if (o.draw) o.draw(c, H);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    lines.forEach((l, i) => { c.fillStyle = l[2] || o.fg || '#1d2a36'; c.font = `bold ${l[1]}px "Hiragino Sans","Noto Sans JP",sans-serif`; c.fillText(l[0], 256, H * (i + 1) / (lines.length + 1)); });
+    lines.forEach((l, i) => { c.fillStyle = l[2] || o.fg || '#1d2a36'; fitFont(c, l[0], l[1], 512 - (o.pad ?? 28)); c.fillText(l[0], 256, H * (i + 1) / (lines.length + 1)); });
     t.update();
     const m = mat('posterM', { tex: t, emissive: new C3(o.glow || .3, o.glow || .3, o.glow || .3) });
     const pl = B.MeshBuilder.CreatePlane('poster', { width: w, height: h }, scene); pl.material = m; pl.position.set(x, y, z); pl.rotation.y = ry; pl.isPickable = false; signs.push(pl);
@@ -776,7 +847,7 @@
   blk(8, 28); blk(9, 28); blk(10, 28);
   placeGLB('whiteboard.glb', p.x, 0, at(9, 27, 0, -.49).z - .03, Math.PI, []);   // 枠・キャスター付きの台（文字の板は下のポスター）
   poster([['クリーンルーム 暗証番号 変更しました', 30, '#c22'], ['→ あの子が生まれた年', 40, '#1d2a36'], ['（ロビーのパネル参照）', 26, '#555']], p.x, 1.6, at(9, 27, 0, -.49).z - .03, 0, 2.6, 1.2, { kind: 'whiteboard' },
-    { bg: '#fbfcfd', draw: (c, H) => { c.strokeStyle = '#2a7bd6'; c.lineWidth = 4; c.beginPath(); c.ellipse(380, H * .78, 90, 30, 0, 0, 7); c.stroke(); } });
+    { bg: '#fbfcfd', draw: (c, H) => { c.strokeStyle = '#2a7bd6'; c.lineWidth = 4; c.beginPath(); c.ellipse(256, H * .75, 172, 30, 0, 0, 7); c.stroke(); } });
   // クリーンルーム：作業台（アームの起動キー）・クリーンスーツのロッカー
   p = at(16, 27, 0, -.1);
   const cdh = [box(1.6, .06, .6, steel, p.x, .87, p.z, { kind: 'desk' })]; solid(1.6, .9, .6, p.x, p.z);
@@ -812,7 +883,13 @@
   p = at(10, 36);
   const dpTop = box(1.4, .05, .7, whiteM, p.x, .76, p.z, { kind: 'desk' }); solid(1.4, .78, .7, p.x, p.z);
   placeGLB('desk_pc.glb', p.x, 0, p.z, Math.PI, [dpTop]);   // 机・キーボード・画面のふち（画面の板 mon はゲーム側）
-  const mon = box(.6, .38, .04, screenM, p.x, 1.0, p.z + .25, { kind: 'pc' }); mon.rotation.y = 0;
+  const mon = box(.6, .38, .04, screenM, p.x, 1.0, p.z + .25, { kind: 'pc' });
+  screenOn(mon, .6, .38, .04, -1, (c, W, H) => {   // 来客の記録（文は SY.TEXTS.pc と同じ内容）
+    c.fillStyle = '#dfe8f0'; c.fillRect(0, 0, W, H); c.fillStyle = '#2a6db8'; c.fillRect(0, 0, W, 44); c.fillStyle = '#fff'; c.textBaseline = 'middle'; fitFont(c, '来客管理　NERITECH', 24, W - 100); c.fillText('来客管理　NERITECH', 16, 23);
+    for (let i = 0; i < 3; i++) { c.fillStyle = ['#e8c24a', '#7ac27a', '#d8574a'][i]; c.fillRect(W - 90 + i * 28, 14, 18, 18); }
+    c.fillStyle = '#fff'; c.fillRect(24, 66, W - 48, H - 120); c.fillStyle = '#1d2a36'; c.textAlign = 'center'; fitFont(c, '本日の来客：0名', 52, W - 90); c.fillText('本日の来客：0名', W / 2, 66 + (H - 120) / 2 - 12);
+    c.fillStyle = '#7a8894'; c.font = '20px monospace,sans-serif'; c.fillText('1224・1225', W / 2, H - 78); c.fillStyle = '#b4c2ce'; c.fillRect(0, H - 34, W, 34); c.fillStyle = '#2a6db8'; c.fillRect(8, H - 28, 60, 22);
+  });
   blk(10, 36);
   lockerAt(11, 37, 1, '掃除用具入れ');
   // セキュリティゲートの表示と、地上への階段
@@ -867,7 +944,7 @@
     const tapeM = mat('tapeM', { color: hex('#8a7014'), emissive: hex('#0c0a00') });
     for (const y of [.55, .95, 1.35]) { const tp = B.MeshBuilder.CreatePlane('tape', { width: 1.5, height: .08 }, scene); tp.material = tapeM; tp.position.set(X0 + .55, y, Z0 - .97); tp.rotation.z = rnd(-.12, .12); tp.metadata = { kind: 'barricade' }; targets.push(tp); }
     hitbox(1.7, 2.4, .5, X0 + .55, 1.2, Z0 - .85, { kind: 'barricade' });
-    const bar = placeGLB('barricade.glb', X0 + .55, 1.5, Z0 + 1.3, Math.PI, []); if (bar) bar.scaling.set(.57, .72, .6);   // 机・いすの山（踊り場に積む。テープはゲーム側）
+    placeGLB('barricade.glb', X0 + .55, 1.5, Z0 + 1.3, Math.PI, []);   // 机・いすの山（踊り場に積む。テープはゲーム側）
     // 表示：階数（北の壁）・行き先・消火器・誘導灯・非常灯
     poster([['1F', 200, '#ffffff']], X0 + 2, 1.9, Z0 + 2.93, 0, .9, .9, null, { bg: '#1f4f8f', glow: .3 });
     poster([['↑ 2F　立入禁止', 50, '#f3ece0'], ['↓ B1', 56, '#f3ece0']], X0 + 2, 1.1, Z0 + 2.93, 0, 1.3, .55, null, { bg: '#3a2a1a', glow: .3 });
@@ -883,13 +960,19 @@
   placeGLB('coffee_table.glb', p.x, 0, p.z, 0, [ctB]);
   for (const sz of [-1, 1]) { const sb = box(1.6, .42, .7, leatherM, p.x, .21, p.z + sz * .9, { solid: true, kind: 'sofa' }); placeGLB('sofa.glb', p.x, 0, p.z + sz * .9, sz < 0 ? 0 : Math.PI, [sb], { scale: .89 }); }
   blk(6, 40); blk(7, 40); blk(8, 40);
-  poster([['所長', 30, '#e8dcc8']], p.x, 1.7, at(7, 39, 0, -.49).z - .03, 0, .9, 1.1, { kind: 'painting' }, {
-    bg: '#2a1e14', glow: .2, draw: (c, H) => { c.fillStyle = '#c9a77a'; c.beginPath(); c.ellipse(256, H * .42, 90, 120, 0, 0, 7); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(220, H * .38, 10, 0, 7); c.arc(292, H * .38, 10, 0, 7); c.fill(); c.fillStyle = '#5a3a2a'; c.fillRect(0, H * .72, 512, H * .3); }
-  });
+  { const pic = poster([], p.x, 1.7, at(7, 39, 0, -.49).z - .03, 0, .9, 1.1, { kind: 'painting' }, { bg: '#2a1e14', glow: .2 });   // 所長の肖像画（絵は dev/portrait.cjs で描いた。読めるまでは暗い板）
+    const im = new Image(); im.onload = () => { const t = pic.material.diffuseTexture, c = t.getContext(); c.drawImage(im, 0, 0, 512, t.getSize().height); t.update(); }; im.src = 'assets/tex/portrait.jpg'; }
   placeGLB('frame_portrait.glb', at(7, 40).x, 0, at(7, 39, 0, -.49).z - .03, Math.PI, []);   // 肖像画の額縁（絵はゲーム側のポスター）
   lockerAt(9, 39, 1, '物入れ', 'locker_cream.glb');
   // 事務室：机とパソコン・総務の机・ロッカー
-  for (const c of [13, 15]) { p = at(c, 40); const odB = box(1.6, .05, .8, whiteM, p.x, .74, p.z, { kind: 'odesk' }); solid(1.6, .76, .8, p.x, p.z); placeGLB('desk_office.glb', p.x, 0, p.z, 0, [odB]); box(.5, .32, .04, screenM, p.x, .92, p.z - .2, { kind: 'odesk' }); blk(c, 40); }
+  for (const c of [13, 15]) { p = at(c, 40); const odB = box(1.6, .05, .8, whiteM, p.x, .74, p.z, { kind: 'odesk' }); solid(1.6, .76, .8, p.x, p.z); placeGLB('desk_office.glb', p.x, 0, p.z, 0, [odB]); const ob = box(.5, .32, .04, screenM, p.x, .92, p.z - .2, { kind: 'odesk' }); blk(c, 40);
+    screenOn(ob, .5, .32, .04, 1, (x, W, H) => {   // 事務のパソコン：左は表計算、右はロック画面
+      if (c === 13) { x.fillStyle = '#f4f6f4'; x.fillRect(0, 0, W, H); x.fillStyle = '#2f7a4a'; x.fillRect(0, 0, W, 40); x.fillStyle = '#d4e0d6'; x.fillRect(0, 40, W, 30); x.fillRect(0, 40, 44, H);
+        x.fillStyle = '#b8c4ba'; for (let i = 1; i < 11; i++) x.fillRect(0, 40 + i * 28, W, 1); for (let i = 0; i < 7; i++) x.fillRect(44 + i * 78, 40, 1, H);
+        for (let r = 0; r < 9; r++) for (let k = 0; k < 6; k++) if ((r * 7 + k * 5) % 4) { x.fillStyle = k ? '#5a666e' : '#2a3a44'; x.fillRect(52 + k * 78, 78 + r * 28, 22 + (r * 13 + k * 17) % 40, 10); } }
+      else { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16324e'); g.addColorStop(1, '#0a1826'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = '#cfe0ee'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 40px sans-serif'; x.fillText('NERITECH', W / 2, H * .34);
+        x.strokeStyle = '#cfe0ee'; x.lineWidth = 2; x.strokeRect(W / 2 - 120, H * .55, 240, 38); x.font = '20px sans-serif'; x.fillText('ロックされています', W / 2, H * .55 + 72); }
+    }); }
   p = at(16, 41, 0, .1);
   const gdA = box(1.6, .05, .8, woodL, p.x, .74, p.z, { kind: 'gdesk' }); solid(1.6, .76, .8, p.x, p.z);
   const gdB = box(.45, .55, .7, woodL, p.x + .55, .3, p.z, { kind: 'gdesk' });
@@ -901,7 +984,14 @@
   placeGLB('exit_frame.glb', p.x, 0, p.z + .03, 0, []);   // 表示板の枠
   // 警備室：監視モニター・制御盤・机・ロッカー
   p = at(14, 49, 0, .3);
-  for (let i = 0; i < 4; i++) { const sx = (i % 2 - .5) * .9, sy = 1.3 + Math.floor(i / 2) * .55; box(.8, .48, .06, screenM, p.x + sx, sy, p.z + .15, { kind: 'secmon' }); }
+  for (let i = 0; i < 4; i++) { const sx = (i % 2 - .5) * .9, sy = 1.3 + Math.floor(i / 2) * .55; const mb = box(.8, .48, .06, screenM, p.x + sx, sy, p.z + .15, { kind: 'secmon' });
+    screenOn(mb, .8, .48, .06, 1, (c, W, H) => {   // 地下のカメラは、どれも砂嵐
+      const im = c.createImageData(W, H), d = im.data;
+      for (let y = 0; y < H; y++) { const band = 22 * Math.sin(y * .045 + i * 2) + (y % 3 ? 0 : -16) + ((y + i * 71) % 190 < 9 ? 60 : 0); for (let x = 0; x < W; x += 2) { const v = 34 + Math.random() * 92 + band; for (let k = 0; k < 2; k++) { const o = (y * W + x + k) * 4; d[o] = v * .86; d[o + 1] = v * .97; d[o + 2] = v; d[o + 3] = 255; } } }
+      c.putImageData(im, 0, 0); c.textBaseline = 'middle'; c.font = 'bold 30px monospace,sans-serif';
+      const n = ['CAM-03　B1 研究', 'CAM-02　B1 階段', 'CAM-05　B3 監禁', 'CAM-04　B2 隔離'][i]; c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(12, 12, 300, 42); c.fillRect(W / 2 - 110, H / 2 - 28, 220, 56); c.fillStyle = '#e4ecf0'; c.fillText(n, 22, 34);
+      c.textAlign = 'center'; c.fillStyle = '#ff6a5a'; c.fillText('NO SIGNAL', W / 2, H / 2 + 1);
+    }); }
   const smB = box(2, .8, .5, darkSteel, p.x, .4, p.z, { solid: true, kind: 'secmon' });
   placeGLB('secmon.glb', p.x, 0, p.z, 0, [smB]);   // 監視台とモニターの枠（画面の箱はゲーム側）
   p = at(12, 49, 0, .1);
@@ -1682,6 +1772,7 @@
     const l = new B.PointLight('eLight', new V3(0, 2.2, .5), scene); l.parent = n; l.diffuse = hex('#ff2a1a'); l.range = 5; l.intensity = .55;
     meshes.forEach(m => sg.addShadowCaster(m));
     E.node = n; E.light = l;
+    { const f = footSrc.createInstance('foot'); f.parent = n; f.position.set(0, .009, 0); f.scaling.set(1.7, 1, 1.6); f.isPickable = false; }   // 足もとの影
     // 見た目は開発者が作ったモデル（β0.14.0。Meshy で作って dev/blender/chikuwa_kun.py で軽くした）に骨と動きを入れたもの（β0.19.0。dev/blender/chikuwa_rig.py）。
     // 動きは idle（待機）・walk（歩き）・chase（追いかけ）・catch（捕まえ。1 回だけ）。読めたら上の仮の形を隠す
     const body = E.body = new B.TransformNode('eBody', scene); body.parent = n; body.scaling.setAll(1.25);

@@ -275,15 +275,14 @@
     ph.kot = [box(1.0, .06, 1.0, mk('tutKotTop', '#8a6240'), X(3.2), .44, Z(2.9), { cast: false, kind: 'tutKotatsu' }), box(1.3, .24, 1.2, mk('tutFuton', '#a83a32'), X(3.2), .3, Z(2.9), { solid: true, kind: 'tutKotatsu' })];
     for (const [x, z] of [[3.0, 2.75], [3.4, 3.0], [3.15, 3.1]]) ph.kot.push(B.MeshBuilder.CreateCylinder('tutOldCan', { height: .12, diameter: .066 }, scene));
     ph.kot.slice(2).forEach((c, i) => { const [x, z] = [[3.0, 2.75], [3.4, 3.0], [3.15, 3.1]][i]; c.position.set(X(x), .53, Z(z)); c.material = mk('tutOldCanM', '#7a8a96'); c.isPickable = false; });
+    const myZab = box(.5, .06, .5, mk('tutZab', '#4a5a7a'), X(G.char === 'chinko' ? 4.3 : 2.2), .03, Z(2.9), { cast: false }); ph.kot.push(myZab);   // 座ぶとん（自分）。こたつの GLB に本物があるので、読めたら隠す
     gl('tut_kotatsu.glb', X(3.2), 0, Z(2.9), 0, ph.kot);
     // 原稿とノートPCはこたつの西がわ（がたすの席）。がたすが相棒のときは相棒が西、ちんこうが相棒のときは相棒が東に座る
     const pk = G.char === 'chinko' ? 'gatasu' : 'chinko', PX = pk === 'gatasu' ? 2.15 : 4.25, PR = pk === 'gatasu' ? PI / 2 : -PI / 2;
     world.pOff = PR - PI / 2; world.PX = PX;   // 向きの数値（PI/2＝こたつを向く）を東がわの席では反対にする
-    box(.5, .06, .5, mk('tutZab', '#4a5a7a'), X(6.45 - PX), .03, Z(2.9), { cast: false });   // 座ぶとん（自分）
 
     // 相棒（こたつを向いてすわっている）。tut_gatasu.glb / tut_chinko.glb
-    box(.5, .06, .5, mk('tutZab2', '#7a4a4a'), X(PX), .03, Z(2.9), { cast: false });
-    ph.person = [];
+    ph.person = [box(.5, .06, .5, mk('tutZab2', '#7a4a4a'), X(PX), .03, Z(2.9), { cast: false })];   // 相棒の座ぶとん（仮。GLB が読めたら隠す）
     const ph0 = gl('tut_' + pk + '.glb', X(PX), 0, Z(2.9), PR, ph.person);
     world.partner = { node: ph0, ry: PR, to: PR, bob: 0 };
     const skin = mk('tutSkin', '#e0b890'), P = (w, h, d, m, x, y, z, rx) => { const b = box(w, h, d, m, x, y, z, { parent: ph0, cast: false }); if (rx) b.rotation.x = rx; ph.person.push(b); return b; };

@@ -138,8 +138,9 @@ POSE = {
     # がたす：ノート PC（こたつの上。キーボードの手前のふちが人から約 .72 m、キーの面 z≈.417）で原稿を打つ。上腕は体のそば（ひじは下・うしろ）、前腕を前へ
     'gatasu': dict(split=True, hy=-.14, pelvis=2, spine=20, chest=36, neck=42, head=28, clav=(-.05, -.14), thigh=.10, shin=(.04, -.30), foot=(.22, -.55, .75),
                    wrist_L=(.09, -.76, .50), wrist_R=(-.09, -.76, .50), pole_L=(.15, .6, -.8), pole_R=(-.15, .6, -.8), handpitch=.08),
-    'chinko': dict(hy=-.10, pelvis=0, spine=9, chest=19, neck=22, head=6, clav=(.0, .0), thigh=.28, shin=(.10, -.34), foot=(.30, -.5, .8),
-                   wrist_L=(.20, -.74, .445), wrist_R=(-.22, -.30, .39), pole_L=(.7, .3, -.7), pole_R=(-.8, .4, -.5), handpitch=-.10),
+    # ちんこう：もも・ひざは、こたつ布団の中へまっすぐ入れる（前は thigh=.28 で、ひざが布団のわきへ出ていた）
+    'chinko': dict(hy=-.17, pelvis=0, spine=9, chest=19, neck=22, head=6, clav=(.0, .0), thigh=.10, shin=(.02, -.34), foot=(.12, -.5, .8),
+                   wrist_L=(.20, -.77, .445), wrist_R=(-.17, -.36, .385), pole_L=(.7, .3, -.7), pole_R=(-.8, .4, -.5), handpitch=-.10),
 }
 
 def pose(ar, key, j, s):
@@ -211,6 +212,191 @@ def fill_weights(ob):
         for g in src.groups: ob.vertex_groups[g.group].add([v.index], g.weight, 'REPLACE')
     return n
 
+def split_arms(ob, j, s, bcs):
+    """がたす：もとの形は、腕・T シャツの胴・ななめがけのかばんの面がつながっている。自動の重みのまま腕を前へ出すと、かばんとひもが腕に
+    引っぱられて、ちぎれたひもと黒い膜になる。点を「腕」と「胴（シャツ・ひも・かばん）」に分けて、胴の点からは腕の重みを抜き、
+    2 つをまたぐ面を（わきの下より下だけ）切りはなす。分けかたは色（肌＝腕、黒＝かばん）と、腕の骨からの距離。返り値＝切った面の数"""
+    import bmesh
+    me = ob.data; W, H = bcs.size; px = np.array(bcs.pixels[:], dtype=np.float32).reshape(H, W, bcs.channels)[:, :, :3]
+    n = len(me.vertices); col = np.zeros((n, 3)); cnt = np.zeros(n); uv = me.uv_layers.active.data
+    for lp in me.loops:
+        u, v = uv[lp.index].uv; col[lp.vertex_index] += px[int(v % 1 * H) % H, int(u % 1 * W) % W]; cnt[lp.vertex_index] += 1
+    col /= np.maximum(cnt, 1)[:, None]; P = np.array([v.co[:] for v in me.vertices]) / s
+    def seg(a, b):
+        a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((P - a) @ d) / (d @ d), 0, 1); return np.linalg.norm(P - (a + t[:, None] * d), axis=1)
+    skin = (col[:, 0] > .35) & (col[:, 0] > col[:, 2] * 1.25); black = col.max(axis=1) < .28
+    arm = np.zeros(n, int)                       # 0＝胴、±1＝腕（左・右）
+    zone = (P[:, 2] < 1.40) & (P[:, 2] > .76)    # ここより上（肩）は自動の重みのまま
+    for sx in (1, -1):
+        m = lambda p: (p[0] * sx, p[1], p[2]); d_low = np.minimum(seg(m(j['elbow']), m(j['wrist'])), seg(m(j['wrist']), m(j['tip']))); d_up = seg(m(j['shoulder']), m(j['elbow']))
+        near = (P[:, 0] * sx > .1) & zone
+        arm[near & skin & (np.minimum(d_low, d_up) < .10)] = sx
+        arm[near & ~black & ~skin & (d_up < .082) & (P[:, 0] * sx > .172) & (P[:, 2] > 1.14)] = sx
+    names = {g.index: g.name for g in ob.vertex_groups}; isarm = {i: nm.split('.')[0] in ('uarm', 'farm', 'farm2', 'hand') for i, nm in names.items()}
+    strap = [i for i in range(n) if black[i] and P[i, 2] > .95 and P[i, 2] < 1.56 and not (P[i, 2] < 1.08 and P[i, 1] > -.08)]
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(strap)); [kd.insert(Vector(P[i]), k) for k, i in enumerate(strap)]; kd.balance()
+    for v in me.vertices:
+        i = v.index; w = {g.group: g.weight for g in v.groups}
+        if arm[i]: w = {g: x for g, x in w.items() if isarm[g] and names[g].endswith('L' if arm[i] > 0 else 'R')} or w
+        else:
+            k = 0. if zone[i] else 1.             # 胴：腕の重みを抜く。肩は、ひもの近くだけ少しずつ抜く
+            if P[i, 2] >= 1.40: k = min(1, max(0, (kd.find(Vector(P[i]))[2] - .012) / .05))
+            elif P[i, 2] > 1.32: k = (P[i, 2] - 1.32) / .08 * min(1, max(0, (kd.find(Vector(P[i]))[2] - .012) / .05))
+            q = {g: x * (k if isarm[g] else 1) for g, x in w.items()}
+            if sum(q.values()) < 1e-3: q = {ob.vertex_groups['chest' if P[i, 2] > 1.3 else 'spine'].index: 1.}
+            w = q
+        t = sum(w.values()) or 1
+        for g in list(v.groups): ob.vertex_groups[g.group].remove([i])
+        for g, x in w.items():
+            if x > 0: ob.vertex_groups[g].add([i], x / t, 'REPLACE')
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    cut = [f for f in bm.faces if len({arm[v.index] for v in f.verts}) > 1 and max(P[v.index][2] for v in f.verts) < 1.345]
+    before = {e for e in bm.edges if e.is_boundary}
+    # 腕の下でほつれる所（T シャツの胴の横と背中・すそ・そで・かばんのひもの切れはし）は、はじめから取りのぞいて、下で作る筒とひもに置きかえる。
+    # 胸の絵のある前の面と、ひざの上のかばんは残す
+    cutset = set(cut)
+    for f in bm.faces:
+        if f in cutset: continue
+        ii = [v.index for v in f.verts]; c = P[ii].mean(0); a_ = [arm[i] for i in ii]; sk_ = sum(bool(skin[i]) for i in ii); bk_ = sum(bool(black[i]) for i in ii)
+        if any(a_):
+            if sk_ < 2 and c[2] < 1.40: cutset.add(f)                              # そで
+        elif .80 < c[2] < 1.36 and sk_ < 2:
+            front = c[1] < -.045 and abs(c[0]) < (.135 if c[2] > 1.02 else .10) and c[2] > .96
+            if (bk_ < 2 and not front) or (c[2] > 1.0 and bk_ and (not front or c[2] < 1.21)): cutset.add(f)
+    cut = list(cutset)
+    ul = bm.loops.layers.uv.active; layU = {}
+    for f in bm.faces:
+        for lp in f.loops: layU.setdefault(lp.vert.index, lp[ul].uv.copy())
+    bmesh.ops.delete(bm, geom=cut, context='FACES_ONLY')
+    # 切りあとをふさぐ：胴の穴は T シャツの色、腕の穴は肌の色（画像の中の、その色の 1 点を使う）
+    grey = [i for i in range(n) if arm[i] == 0 and not black[i] and not skin[i] and 1.05 < P[i, 2] < 1.3 and P[i, 1] > .05 and i in layU]
+    gmed = np.median(col[grey], axis=0); gi = min(grey, key=lambda i: np.abs(col[i] - gmed).sum())
+    sk = [i for i in range(n) if arm[i] and skin[i] and i in layU]; smed = np.median(col[sk], axis=0); si = min(sk, key=lambda i: np.abs(col[i] - smed).sum())
+    nf = 0
+    for body in (False,):
+        for _ in range(3):
+            ed = [e for e in bm.edges if e.is_boundary and e not in before and all((arm[v.index] == 0) == body for v in e.verts)]
+            if not ed: break
+            r = bmesh.ops.holes_fill(bm, edges=ed, sides=0)['faces']
+            if not r: break
+            nf += len(r)
+            t = bmesh.ops.triangulate(bm, faces=r)['faces']
+            for f in t:
+                f.smooth = True; f.material_index = 0
+                for lp in f.loops: lp[ul].uv = layU[gi if body else si]
+    # 胴の横・背中に残った黒い切れはし（ひも・かばんのふち）は T シャツの色に。ひもは下で新しい帯にして掛けなおす
+    bi = [i for i in range(n) if arm[i] == 0 and black[i] and i in layU]; bk = min(bi, key=lambda i: col[i].sum())
+    for f in bm.faces:
+        c = [P[v.index] for v in f.verts if v.index < n]
+        if len(c) < 3 or any(arm[v.index] for v in f.verts if v.index < n): continue
+        if .5 < np.mean([q[2] for q in c]) < 1.0 and any(not black[v.index] for v in f.verts if v.index < n):   # ズボンに写りこんだ手の色
+            for lp in f.loops: lp[ul].uv = layU[bk]
+            continue
+        cz = np.mean([q[2] for q in c]); cy_ = np.mean([q[1] for q in c]); cx_ = np.mean([q[0] for q in c])
+        if 1.03 < cz < 1.40 and (cy_ > -.055 or (abs(cx_) > .15 and cy_ > -.09)) and any(black[v.index] for v in f.verts if v.index < n):
+            for lp in f.loops: lp[ul].uv = layU[gi]
+    left = sum(1 for e in bm.edges if e.is_boundary and e not in before)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    log('filled holes', nf, 'open edges left', left)
+    bm.to_mesh(me); bm.free(); me.update()
+    # わき腹の穴とほつれを隠す、T シャツの胴の筒（もとの胴の断面から作る。横は少し外、背中は少し内がわ＝ひもは見えたまま）
+    P2 = np.array([v.co[:] for v in me.vertices]) / s; A2 = np.zeros(len(P2), int); m0 = min(n, len(P2)); A2[:m0] = arm[:m0]
+    body = [i for i in range(n) if arm[i] == 0 and not black[i] and not skin[i] and .98 < P[i, 2] < 1.42]; Pb = P[body]
+    kd2 = KDTree(len(body)); [kd2.insert(Vector(P[i]), k) for k, i in enumerate(body)]; kd2.balance()
+    zs = np.linspace(.975, 1.42, 17); na = 40; sec = []
+    for z in zs:
+        q = Pb[np.abs(Pb[:, 2] - max(z, 1.0)) < .03]; back = np.percentile(q[:, 1], 97); q = q[np.abs(q[:, 0]) < .19]
+        sec.append((np.percentile(np.abs(q[:, 0]), 97), back, np.percentile(q[:, 1], 6)))
+        if z < 1.04:                              # すそ：ズボンの腰まわりより少し外
+            h_ = P[(arm == 0) & (np.abs(P[:, 2] - max(z, .95)) < .025) & (np.abs(P[:, 0]) < .21)]; k_ = min(1, (1.04 - z) / .06)
+            b_ = (np.percentile(np.abs(h_[:, 0]), 98) + .034, np.percentile(h_[:, 1], 98) + .022, np.percentile(h_[:, 1], 6) - .012)
+            sec[-1] = tuple(x + (max(x, y_) - x) * k_ if t_ < 2 else x + (min(x, y_) - x) * k_ for t_, (x, y_) in enumerate(zip(sec[-1], b_)))
+    sec = np.array(sec); sm = sec.copy()
+    for _ in range(3): sm[1:-1] = (sm[:-2] + 2 * sm[1:-1] + sm[2:]) / 4
+    vs = []; fs = []
+    for (rx, yb, yf), z in zip(sm, zs):
+        cy = (yb + yf) / 2; ry = (yb - yf) / 2
+        for k in range(na):
+            a = 2 * math.pi * k / na; ca, sa = math.cos(a), math.sin(a)
+            vs.append((rx * 1.03 * math.copysign(abs(ca) ** .8, ca) * s, (cy + ry * .965 * math.copysign(abs(sa) ** .8, sa)) * s, z * s))
+    for r_ in range(len(zs) - 1):
+        for k in range(na): fs.append((r_ * na + k, r_ * na + (k + 1) % na, (r_ + 1) * na + (k + 1) % na, (r_ + 1) * na + k))
+    # そで：腕の骨にそった筒（肩の中から、ひじの少し上まで。すそは少し広く、内がわへ折り返す）
+    nbody = len(vs); sleeve = []
+    for sx in (1, -1):
+        A_ = np.array(j['shoulder']) * (sx, 1, 1); E_ = np.array(j['elbow']) * (sx, 1, 1); ax = E_ - A_; L_ = np.linalg.norm(ax); ax = ax / L_
+        e1 = np.cross(ax, (0, 1, 0)); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
+        i_ = [i for i in range(n) if arm[i] == sx and not black[i]]; Q = P[i_] - A_; t_ = Q @ ax / L_; q1 = Q @ e1; q2 = Q @ e2
+        rings = []
+        for t0 in np.linspace(.18, .66, 9):
+            m_ = np.abs(t_ - max(t0, .45)) < .06; c1 = (np.percentile(q1[m_], 95) + np.percentile(q1[m_], 5)) / 2; c2 = (np.percentile(q2[m_], 95) + np.percentile(q2[m_], 5)) / 2
+            r1 = (np.percentile(q1[m_], 95) - np.percentile(q1[m_], 5)) / 2; r2 = (np.percentile(q2[m_], 95) - np.percentile(q2[m_], 5)) / 2
+            rings.append((t0, c1, c2, max(.054, r1 + .012), max(.054, r2 + .012)))
+        rg = np.array(rings); rg[:, 1:] = (np.vstack([rg[:1, 1:], rg[:-1, 1:]]) + 2 * rg[:, 1:] + np.vstack([rg[1:, 1:], rg[-1:, 1:]])) / 4
+        rg = np.vstack([rg, rg[-1] * (1, 1, 1, .93, .93) + (-.012, 0, 0, 0, 0), rg[-1] * (1, 1, 1, .88, .88) + (-.10, 0, 0, 0, 0)])
+        o_ = len(vs); na2 = 24
+        for t0, c1, c2, r1, r2 in rg:
+            for k in range(na2):
+                a = 2 * math.pi * k / na2; q = A_ + ax * L_ * t0 + e1 * (c1 + r1 * math.cos(a)) + e2 * (c2 + r2 * math.sin(a)); vs.append(tuple(q * s))
+        for r_ in range(len(rg) - 1):
+            for k in range(na2): fs.append((o_ + r_ * na2 + k, o_ + r_ * na2 + (k + 1) % na2, o_ + (r_ + 1) * na2 + (k + 1) % na2, o_ + (r_ + 1) * na2 + k)[::sx])
+        sleeve.append((o_, len(vs), sx, i_))
+    # かけ直すひも：もとのひもの中心の線にそった帯を、筒の外に巻く（背中 → 右のわき腹 → 前のかばん）
+    def at(z): return [np.interp(z, zs, sm[:, c]) for c in range(3)]
+    ZX = [(1.46, .015), (1.40, -.015), (1.34, -.05), (1.30, -.09), (1.25, -.15), (1.22, -.17)]      # もとのひもの中心（z, x。背中がわ）
+    def ang(z, x): rx = at(z)[0] * 1.045; return math.pi / 2 - math.copysign(math.asin(min(.999, abs(x) / rx) ** 1.25), x)
+    TZ = [1.09, 1.18] + [z for z, x in reversed(ZX)]; TA = [math.pi + .55, math.pi] + [ang(z, x) for z, x in reversed(ZX)]
+    def sp(z, da=0, out=0.):
+        a = float(np.interp(z, TZ, TA)) + da; rx, yb, yf = at(z); f = 1.045 + out; ca, sa = math.cos(a), math.sin(a)
+        return Vector((rx * f * math.copysign(abs(ca) ** .8, ca), (yb + yf) / 2 + (yb - yf) / 2 * f * math.copysign(abs(sa) ** .8, sa), z))
+    zt = [1.43 - .015 * i for i in range(23)]; b0 = len(vs); ns = len(zt)
+    for i, z in enumerate(zt):
+        c = sp(z); tg = (sp(z - .01) - sp(z + .01)).normalized(); rx, yb, yf = at(z); nrm = Vector((c.x, c.y - (yb + yf) / 2, 0)).normalized(); sd = tg.cross(nrm).normalized()
+        for u, h in ((-.017, 0), (-.017, .006), (.017, .006), (.017, 0)): vs.append(tuple((c + sd * u + nrm * h) * s))
+    nshell = len(fs)
+    for i in range(ns - 1):
+        for u in range(3): fs.append((b0 + i * 4 + u, b0 + i * 4 + u + 1, b0 + i * 4 + 5 + u, b0 + i * 4 + 4 + u))
+    # 右の腰の前のかばん（もとのかばんは手とつながってちぎれるので、角の丸い箱で作り直す）と、ズボンの腰まわり（すき間から白が見えないように）
+    solid_ = {}; b1 = len(vs); nu_, nv_ = 20, 10
+    for iv in range(nv_ + 1):
+        for iu in range(nu_):
+            a, b_ = 2 * math.pi * iu / nu_, math.pi * (iv / nv_ - .5); pw = lambda x, e: math.copysign(abs(x) ** e, x)
+            X = .135 * pw(math.cos(a), .45) * pw(math.cos(b_), .4); Z = .085 * pw(math.sin(a), .45) * pw(math.cos(b_), .4); Y = .042 * pw(math.sin(b_), .7)
+            vs.append(((-.125 + X) * s, (-.150 + Y - .10 * abs(X + .02) * -1) * s, (1.075 + Z + .10 * X * -1) * s)); solid_[len(vs) - 1] = 'spine'
+    for iv in range(nv_):
+        for iu in range(nu_): q = b1 + iv * nu_; fs.append((q + iu, q + (iu + 1) % nu_, q + nu_ + (iu + 1) % nu_, q + nu_ + iu))
+    b2 = len(vs); wz = np.linspace(.84, .99, 6)
+    for z in wz:
+        h_ = P[(arm == 0) & (np.abs(P[:, 2] - min(z, .95)) < .025) & (np.abs(P[:, 0]) < .21)]; rx = np.percentile(np.abs(h_[:, 0]), 96); yb, yf = np.percentile(h_[:, 1], 97), np.percentile(h_[:, 1], 5)
+        for k in range(na):
+            a = 2 * math.pi * k / na; ca, sa = math.cos(a), math.sin(a); vs.append(((rx + .002) * math.copysign(abs(ca) ** .8, ca) * s, ((yb + yf) / 2 + (yb - yf) / 2 * math.copysign(abs(sa) ** .8, sa)) * s, z * s)); solid_[len(vs) - 1] = 'pelvis'
+    for r_ in range(len(wz) - 1):
+        for k in range(na): fs.append((b2 + r_ * na + k, b2 + r_ * na + (k + 1) % na, b2 + (r_ + 1) * na + (k + 1) % na, b2 + (r_ + 1) * na + k))
+    sh = bpy.data.meshes.new('shell'); sh.from_pydata(vs, [], fs); u2 = sh.uv_layers.new(name=me.uv_layers.active.name)
+    for p in sh.polygons:
+        for li in p.loop_indices: u2.data[li].uv = layU[gi if p.index < nshell else bk]
+    so = bpy.data.objects.new('shell', sh); bpy.context.scene.collection.objects.link(so); sh.materials.append(me.materials[0])
+    for g in ob.vertex_groups: so.vertex_groups.new(name=g.name)
+    sl = {}
+    for o_, e_, sx, i_ in sleeve:
+        g_ = next(ob.vertex_groups[k].index for k in names.values() if k.split('.')[0] == 'uarm' and k.endswith('L' if sx > 0 else 'R'))
+        for k in range(o_, e_): sl[k] = g_
+    sh.polygons.foreach_set('use_smooth', [True] * len(sh.polygons))
+    for v in sh.vertices:
+        if v.index in solid_: so.vertex_groups[ob.vertex_groups[solid_[v.index]].index].add([v.index], 1., 'REPLACE'); continue
+        if v.index in sl: so.vertex_groups[sl[v.index]].add([v.index], 1., 'REPLACE'); continue
+        acc = {}
+        for _, k, d in kd2.find_n(v.co / s, 10):
+            for g in me.vertices[body[k]].groups:
+                if not isarm[g.group] and not names[g.group].startswith('thigh'): acc[g.group] = acc.get(g.group, 0) + g.weight / (d + .01)
+        if not acc: acc[ob.vertex_groups['pelvis'].index] = 1.
+        t = sum(acc.values())
+        for g, x in acc.items(): so.vertex_groups[g].add([v.index], x / t, 'REPLACE')
+    md = so.modifiers.new('Armature', 'ARMATURE'); md.object = [m_.object for m_ in ob.modifiers if m_.type == 'ARMATURE'][0]
+    bpy.ops.object.select_all(action='DESELECT'); so.select_set(True); ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
+    log('split arms: arm', int((arm != 0).sum()), 'strap/bag', len(strap), 'cut faces', len(cut)); return len(cut)
+
 def decimate(ob, target):
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     md = ob.modifiers.new('dec', 'DECIMATE'); md.decimate_type = 'COLLAPSE'; md.ratio = min(1, target / n); md.use_collapse_triangulate = True
@@ -247,6 +433,7 @@ def build_one(key):
     vg = [v for v in ob.data.vertices if not any(g.weight > 0 for g in v.groups)]
     log('verts without weights:', len(vg), 'of', len(ob.data.vertices))
     if vg: log('filled', fill_weights(ob))
+    if key == 'gatasu': split_arms(ob, j, s0, bcs)
     if os.environ.get('DEBUG') == 'weights': return debug_weights(ob, ar, key)
     bpy.context.view_layer.objects.active = ar; bpy.ops.object.mode_set(mode='POSE')
     if not os.environ.get('NOPOSE'): pose(ar, key, j, s0)

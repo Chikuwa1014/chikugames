@@ -293,10 +293,7 @@ def freezer_container():
     dark = mat('mat_frz_dark', hexc('#101213'), .4); ylw = mat('mat_frz_ylw', hexc('#c9a21a'), .5); blk = mat('mat_frz_blk', hexc('#16160f'), .6)
     # フタ（黄色）と、手前のふちの黄黒の帯
     cube('lid', (W + .03, D + .04, .06), (0, 0, H + .03), ylw, bevel=.01)
-    for i in range(12):
-        cube('hz', (.05, .01, .07), (-.55 + i * .1, -D / 2 - .0, .9), blk if i % 2 else ylw, bevel=0) if False else None
-    for i in range(10):
-        cube('hz', (.055, .008, .09), (-.5 + i * .11, -D / 2 - .022, .9), blk if i % 2 else ylw, bevel=0, rot=(0, .5, 0))
+    hazard(1.1, .08, (0, -D / 2 - .022, .905), pitch=.13)
     # 扉のロックの棒と持ち手
     for sx in (-1, 1):
         for z in (.3, .6):
@@ -482,12 +479,30 @@ def restraint_table():
     # 手かせ（両側）と短い鎖
     for sx in (-1, 1):
         cyl('cuff', .045, .06, (sx * .48, -.2, .8), stl, rot=(0, math.pi / 2, 0), seg=14, bevel=0)
-        for i in range(3): cyl('chain', .012, .035, (sx * (.56 + i * .02), -.2, .78 - i * .06), stl, rot=(0, math.pi / 2 * (i % 2), 0), seg=6, bevel=0)
+        cube('staple', (.02, .03, .03), (sx * .42, -.2, .69), stl, bevel=.003)      # 台のふちの金具
+        pts = [(.515, .775), (.525, .742), (.515, .712), (.49, .692), (.455, .687)]          # かせ → 金具まで、とぎれずにたれる鎖
+        for i in range(len(pts) - 1):
+            (xa, za), (xb, zb) = pts[i], pts[i + 1]; an = math.atan2(xb - xa, zb - za)
+            lk = torus('chain', .017, .0045, (0, 0, 0), stl); lk.scale = (.75, 1.25, 1); bpy.ops.object.transform_apply(scale=True)
+            lk.rotation_mode = 'QUATERNION'; d = Vector((sx * (xb - xa), 0, zb - za)).normalized()
+            q0 = Vector((0, 1, 0)).rotation_difference(d); from mathutils import Quaternion
+            lk.rotation_quaternion = Quaternion(d, math.pi / 2 * (i % 2)) @ q0
+            lk.location = (sx * (xa + xb) / 2, -.2, (za + zb) / 2)
     cube('pillow', (.5, .22, .06), (0, .83, .83), mat('mat_rt_pil', hexc('#2e3b36'), .9), bevel=.02)
     # しみ（赤黒い・平らに）
     bl = mat('mat_rt_stain', hexc('#3a0d0d'), .35)
-    for i, (x, y, r) in enumerate([(.1, -.3, .12), (-.15, .15, .09), (.2, .55, .1), (-.1, -.7, .07)]):
-        ob = lump('stain', (x, y, .8), r, 1.2, .9, .05, 80 + i, .6, 2); ob.data.materials.append(bl)
+    def stain(x, y, r, sd):      # ふちがぎざぎざのしみと、とび散り（平らな板。台の面にはりつく）
+        rr = random.Random(sd); n = 30; ph = [rr.uniform(0, 6.28) for _ in range(5)]
+        def ring(cx, cy, R, k, am):
+            vs = [(cx, cy, .8012)]
+            for i in range(k):
+                a = i / k * 6.2832; q = R * (1 + am * sum(math.sin(a * (h + 2) + ph[h]) / (h + 1.5) for h in range(5)))
+                vs.append((cx + math.cos(a) * q, cy + math.sin(a) * q * .85, .8012))
+            o = poly_obj('stain', vs, [(0, i + 1, (i + 1) % k + 1) for i in range(k)], bl); return o
+        ring(x, y, r, n, .32)
+        for _ in range(9):
+            a, q = rr.uniform(0, 6.28), r * rr.uniform(1.25, 2.1); ring(x + math.cos(a) * q, y + math.sin(a) * q, r * rr.uniform(.05, .17), 9, .15)
+    for i, (x, y, r) in enumerate([(.1, -.3, .13), (-.16, .12, .08), (.2, .56, .09), (-.12, -.72, .06)]): stain(x, y, r, 80 + i)
     export('restraint_table'); preview('restraint_table', 4.8, (0, 0, .5), -40, 28)
 
 # ---------- 天井の配管 ----------
