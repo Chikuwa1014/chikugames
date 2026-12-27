@@ -16,12 +16,10 @@ function sellUnit(s, q, m) {
     return a;
 }
 
-/** 開店時のイベント（超セレブ・パパ活） */
+/** 開店時のイベント（超セレブ・パパ活）。いつものお店だけ（v2.5.1 で、ほかのスタイルの店でも起きていたのを直した） */
 function openEv() {
-    if (isShisha())
-        return;
-    const on = id => state.up[id] === 7 && state.shelf.some(s => s && s.id === id), sh = state.shelf.filter(Boolean);
-    if (on(5) && Math.random() < 0.05) {
+    const sh = state.shelf.filter(Boolean);
+    if (maxed(PID.cosme) && Math.random() < 0.05) {
         let t = 0;
         sh.forEach(s => {
             if (s.st > 0)
@@ -29,7 +27,7 @@ function openEv() {
         });
         addEvent('💎 超セレブが来店！全商品を+15%の価格で買い占め（+' + yen(t) + '）');
     }
-    if (on(9) && Math.random() < 0.15) {
+    if (maxed(PID.watch) && Math.random() < 0.15) {
         const top = sh.filter(s => s.st > 0).sort((a, b) => PRODUCTS[b.id].c - PRODUCTS[a.id].c).slice(0, 3);
         let t = 0;
         for (let i = 0; i < 3; i++) {
@@ -46,43 +44,43 @@ function openEv() {
 /** 最終段階の商品によるイベント抽選 */
 function rollProd() {
     // シーシャ屋と、いつもの以外のスタイルでは起きない（新しいスタイルのイベントは保留。v2.3.0〜）
-    if (isShisha() || styAlt())
+    if (!isPlain())
         return;
-    const R = Math.random, on = id => state.up[id] === 7 && state.shelf.some(s => s && s.id === id);
-    if (on(0) && R() < 0.02) {
+    const R = Math.random;
+    if (maxed(PID.onigiri) && R() < 0.02) {
         resetInv(1);
         addEvent('💣 熱ばくだんおにぎりが爆発！棚が1つだけ残り、投資がすべてリセットされました', 1);
     }
-    if (on(1) && R() < 0.02) {
+    if (maxed(PID.drink) && R() < 0.02) {
         state.happy = clamp100(state.happy - 25);
         addEvent('🀄 黒烏龍茶がツモでアガった…！（幸福度-25%）');
     }
-    if ((on(2) && R() < 0.18) || (on(4) && R() < 0.15)) {
+    if ((maxed(PID.snack) && R() < 0.18) || (maxed(PID.magazine) && R() < 0.15)) {
         state.fem = 3;
         addEvent('🍌 皮が剥けた！女性客が5倍に（3日間）');
     }
-    if (on(6) && R() < 0.05) {
+    if (maxed(PID.earphone) && R() < 0.05) {
         const f = 0.75 + R() * 1.2;
-        state.cm[6] = Math.min(5, Math.max(0.5, state.cm[6] * f));
+        state.cm[PID.earphone] = Math.min(5, Math.max(0.5, state.cm[PID.earphone] * f));
         applyUp();
         addEvent('📈 アップレの原価が' + (f >= 1 ? '+' : '') + Math.round((f - 1) * 100) + '%変動しました', f > 1);
     }
-    if (on(7) && R() < 0.25) {
+    if (maxed(PID.rice) && R() < 0.25) {
         state.rb = 3;
         addEvent('🍙 おにぎりブーム到来！おにぎりの購入客とまとめ買いが80%増（3日間）');
     }
-    if (on(8) && R() < 0.05) {
-        state.up[4] = 0;
+    if (maxed(PID.health) && R() < 0.05) {
+        state.up[PID.magazine] = 0;
         applyUp();
         addEvent('👩‍🏫 教育ママが来店。雑誌のアップグレードがリセットされました', 1);
     }
-    if (on(10) && R() < 0.05) {
+    if (maxed(PID.phone) && R() < 0.05) {
         state.flame = 14;
         state.boost = 0;
         state.gauge = Math.min(state.gauge, 4);
         addEvent('📱 無断撮影（盗撮）トラブルがSNSで炎上。2ヶ月間、購買欲が5以上になりません', 1);
     }
-    if (on(11) && R() < 0.05) {
+    if (maxed(PID.ride) && R() < 0.05) {
         let n = 0;
         for (let i = 0; i < 6; i++) {
             if (lose())

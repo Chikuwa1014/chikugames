@@ -37,21 +37,18 @@ const fxList = () => (state.fxd === state.day && state.fx) ? state.fx : [];
 
 /** 車を描く（x,y は左上。幅14） */
 function pxCar(x, y, c) {
-    Rc(x, y + 3, 14, 4, c);
-    Rc(x + 3, y, 8, 4, c);
-    Rc(x + 4, y + 1, 3, 2, '#bfe3f5');
-    Rc(x + 8, y + 1, 2, 2, '#bfe3f5');
-    Rc(x + 2, y + 6, 3, 2, '#222');
-    Rc(x + 9, y + 6, 3, 2, '#222');
+    pxCarT(x * 1.25, y * 1.25 - 1, 22, c);
 }
 
 /** 炎を描く（x,y は足もと。s は大きさ） */
 function pxFlame(x, y, s, k) {
-    const f = (fr + k) % 3;
-    Rc(x, y - 3 * s - f, 3 * s, 3 * s + f, '#e8590c');
-    Rc(x + 1, y - 4 * s - f, s, 2 * s, '#e8590c');
-    Rc(x + s * 0.5, y - 2 * s - f * 0.5, 2 * s, 2 * s, '#ffb703');
-    Rc(x + s * 0.5 + 0.5, y - s, s, s, '#fff3b0');
+    const X = Math.round((x + s * 1.5) * 1.25) - 4, Y = Math.round(y * 1.25) - 12, dk = pxDk;
+    pxDk = false;   // 炎は夜でも明るい
+    PXFL[(fr + k) % 3].forEach((r, j) => [...r].forEach((v, i) => {
+        if (v !== '.')
+            Rt(X + i, Y + j, 1, 1, { r: '#d8402f', o: '#f58a2e', y: '#ffcf4a', w: '#fff6c4' }[v]);
+    }));
+    pxDk = dk;
 }
 
 /** 煙のかたまりを上へ流す（x,y は元の位置、n は個数、c は色） */
@@ -92,6 +89,14 @@ function pxBroken(fx) {
         Rc(fx + 2 + i * 4, 60 + (i % 3), 1, 1, '#e6f1f7');
 }
 
+/** 炎上：看板と店先の炎 */
+function pxFire() {
+    for (let i = 0; i < 5; i++)
+        pxFlame(78 + i * 8, 22, 2, i);
+    for (let i = 0; i < 9; i++)
+        pxFlame(50 + i * 10, 62, 2, i * 2);
+}
+
 /** 店に付くもの・地面にあるもの（人物より奥） */
 function pxFxShop() {
     const F = fxList(), has = k => F.includes(k);
@@ -103,33 +108,18 @@ function pxFxShop() {
                 Rc(x, 62 - r * 3, 7, 1, '#9c7f45');
                 Rc(x + 3, 60 - r * 3, 1, 3, '#b08f52');
             }
-    // 大雪：屋根・ひさし・つらら・吹きだまり
-    if (has('snow')) {
-        Rc(44, 17, 104, 3, '#fff');
-        Rc(44, 19, 104, 1, '#d9e6f0');
-        Rc(48, 27, 96, 2, '#fff');
-        for (let x = 50; x < 142; x += 6)
-            Rc(x, 37, 1, 2 + (x / 6 | 0) % 3, '#dff2ff');
-        Rc(44, 56, 106, 6, '#f4f8fb');
-        Rc(52, 58, 32, 2, '#fff');
-        Rc(108, 58, 32, 2, '#fff');
-        Rc(60, 52, 30, 6, '#fff');
-        Rc(100, 53, 36, 5, '#fff');
-        Rc(86, 50, 20, 12, '#f4f8fb');
-        Rc(90, 47, 12, 4, '#fff');
-        Rc(60, 58, 30, 1, '#cfd8e0');
-    }
+    // 大雪：店先の吹きだまり（屋根や地面の雪は town.js の絵にある）
+    if (has('snow'))
+        [[62, 84, 22, 9], [88, 86, 30, 11], [122, 85, 26, 10], [150, 84, 26, 9], [20, 88, 20, 7], [205, 90, 24, 8]].forEach(([x, y, w, h]) => {
+            for (let r = 0; r < h; r++) {
+                const k = Math.round(w / 2 * Math.sqrt(1 - ((h - 1 - r) / h) ** 2));
+                Rt(x + (w >> 1) - k, y - h + r, k * 2, 1, r > h - 3 ? '#cfdeec' : '#ffffff');
+            }
+        });
     // 車が突っ込んだ
     if (has('car')) {
         pxBroken(52);
-        Rc(54, 52, 26, 7, '#2a6fdb');
-        Rc(60, 47, 14, 6, '#2a6fdb');
-        Rc(62, 48, 4, 4, '#bfe3f5');
-        Rc(68, 48, 4, 4, '#bfe3f5');
-        Rc(54, 52, 5, 4, '#e9c46a');
-        Rc(58, 58, 5, 4, '#222');
-        Rc(72, 58, 5, 4, '#222');
-        Rc(52, 60, 30, 1, 'rgba(0,0,0,.25)');
+        pxCarT(68, 63, 36, '#3f7fd6');
     }
     // 6台の事故：車が山積み・窓は全部割れる
     if (has('crash6')) {
@@ -174,14 +164,8 @@ function pxFxShop() {
     }
     // 超セレブ：黒いリムジン
     if (has('celeb')) {
-        Rc(92, 72, 40, 8, '#15151a');
-        Rc(100, 68, 22, 5, '#15151a');
-        Rc(103, 69, 6, 3, '#6b8296');
-        Rc(112, 69, 6, 3, '#6b8296');
-        Rc(92, 76, 40, 1, '#e9c46a');
-        Rc(96, 79, 6, 3, '#222');
-        Rc(122, 79, 6, 3, '#222');
-        Rc(131, 74, 2, 2, '#fff3b0');
+        pxCarT(134, 93, 56, '#3b3b58');
+        Rt(135, 102, 54, 1, '#f0b640');
     }
     // バナナの皮
     if (has('banana')) {
@@ -198,12 +182,8 @@ function pxFxShop() {
         Rc(150, 38, 6, 3, '#1d3a2c');
     }
     // 炎上：看板と店先に炎
-    if (has('flame')) {
-        for (let i = 0; i < 5; i++)
-            pxFlame(78 + i * 8, 22, 2, i);
-        for (let i = 0; i < 9; i++)
-            pxFlame(50 + i * 10, 62, 2, i * 2);
-    }
+    if (has('flame'))
+        pxFire();
     // テナント料の改定：立て看板（上がると赤い↑、下がると青い↓）
     if (has('tenantUp') || has('tenantDown')) {
         const up = has('tenantUp'), c = up ? '#e63946' : '#2a6fdb';
@@ -224,6 +204,27 @@ function pxFxShop() {
             Rc(x + 1, 30, 3, 1, c);
         }
     pxFxPay();
+}
+
+/**
+ * 夜、窓と戸口の明かりを描き直したあとに、そこに重なっていた事故・爆発の絵（割れた窓・すすけた窓・車・炎・ひび）を描き直す（v2.5.1〜）。
+ * 窓と戸口の中だけを塗るので、まわりの暗さとつながって見える。車とがれきには夜の暗さを重ね、窓の中の炎は明るいままにする
+ */
+const FXWIN = ['car', 'crash6', 'bomb', 'quake', 'sandbag'];
+function pxFxWin() {
+    if (fxList().includes('flame'))
+        pxFire();
+    if (!fxList().some(k => FXWIN.includes(k)))
+        return;
+    cx.save();
+    cx.beginPath();
+    TWS.win.forEach(x => cx.rect(x + 3, 52, 36, 17));
+    cx.rect(TWS.door, 49, 24, 29);
+    cx.clip();
+    pxDk = true;
+    pxFxShop();
+    pxDk = false;
+    cx.restore();
 }
 
 /** キャッシュレス対応：窓のステッカー（夜に窓を描き直したあとにも呼ぶ。v1.5.1〜） */

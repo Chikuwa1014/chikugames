@@ -170,31 +170,21 @@ const clrDate = d => (Math.floor((d - 1) / MD) + 1) + 'ヶ月目・通算' + fmt
 
 /** お店のドット絵（96×60。屋根と日よけはスタイルの色、看板にスタイルの絵文字。o を渡すとその色で描く：スタイルビルダーの見本） */
 function clrShop(cv, s, o) {
-    const g = cv.getContext('2d'), t = o || styAlt(s), R = t ? t.r : PXB.r, C = t ? t.c : PXB.c;
-    const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    r(0, 0, 96, 60, '#1d2b4a');
-    for (let i = 0; i < 18; i++)
-        r((i * 37 + 5) % 96, (i * 13 + 3) % 24, 1, 1, i % 3 ? '#9fb3d9' : '#fff');
-    r(0, 52, 96, 8, '#3b4250');
-    r(0, 52, 96, 1, '#596273');
-    r(16, 18, 64, 34, '#f3ead8');
-    r(16, 18, 64, 2, '#d9cdb4');
-    r(12, 10, 72, 9, R);
-    r(12, 10, 72, 2, 'rgba(255,255,255,.25)');
-    r(30, 4, 36, 9, C);
-    r(31, 5, 34, 7, 'rgba(255,255,255,.18)');
-    for (let i = 0; i < 9; i++)
-        r(14 + i * 8, 20, 8, 5, i % 2 ? '#fff' : C);
-    r(14, 25, 68, 1, 'rgba(0,0,0,.15)');
-    r(22, 30, 26, 16, '#ffe7a6');
-    r(22, 30, 26, 2, '#fff6d2');
-    r(34, 30, 2, 16, R);
-    r(56, 30, 16, 22, R);
-    r(58, 32, 12, 20, '#ffd98a');
-    r(68, 41, 1, 3, '#7a5a44');
-    r(20, 46, 30, 2, R);
-    r(4, 46, 6, 6, '#5aa65a');
-    r(86, 46, 6, 6, '#5aa65a');
+    const t = o || styAlt(s), R = t ? t.r : PXB.r, C = t ? t.c : PXB.c, r0 = PXT.r, c0 = PXT.c, x0 = cx;
+    const lk = (!o && s && s.loc) || 'suburb', smp = [];
+    for (let i = 0; i < 12; i++)
+        smp.push({ id: i, st: i % 3 ? 2 : 1, cap: 2 });
+    cv.width = 144;
+    cv.height = 90;
+    PXT.r = R;
+    PXT.c = C;
+    cx = cv.getContext('2d');
+    cx.translate(-48, -2);
+    cx.drawImage(twBase(lk, 1, false, R, C, !o && isShisha(s) ? '#8a5cc8' : R), 0, 0);
+    pxLights(true, false, smp);
+    cx = x0;
+    PXT.r = r0;
+    PXT.c = c0;
 }
 
 /** お店紹介の1枚 */

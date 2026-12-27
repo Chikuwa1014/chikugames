@@ -29,7 +29,8 @@
 | `js/events.js` | イベント（盗難・セキュリティ `guard`・商品イベント・日次抽選） |
 | `js/actions.js` | 操作（補充・投資・融資・預金・開店・新規ゲーム） |
 | `js/engine.js` | 時間の進行（`tick` 営業中1秒、`endDay` 閉店・月末、`nextDay` 翌日） |
-| `js/pixel.js` | ドット絵（canvas の実体は 768×368。全体を2倍に拡大して描くので、論理座標 192×92 の `Rc`・実ピクセル 384×184 の `Rp` はそのまま使える。細かい模様・人の顔は細ピクセル 768×368 の `Rq`。人物 `pp` の表情は `o.mood` の9種類。屋根などの色は theme.js の `PXT`）。背景とお店の建物は `pxScene`（v2.0.0〜 ミント×コーラル。角を丸めた四角 `Rr`、🌲の形の木 `pxTree`）。建物・窓・ドアの位置はイベントの絵と合わせてあるので動かさない |
+| `js/town.js` | 町とお店の動かない絵（v2.5.0〜。`twBase` が場所・季節・色ごとに1枚にためる。お店の位置は `TWS`） |
+| `js/pixel.js` | 明かり・在庫・天気・人・動くもの（canvas の実体は 240×115。`Rt`＝絵のドット、`Rc`（論理座標 192×92）・`Rp`（その2倍）はドットの目に丸める）。夜は暗さを重ねたあとに `pxLights` で明かりを描き直し、`pxFxWin`（pixelfx.js）で割れた窓などをもどす |
 | `js/pixelfx.js` | イベントの絵（`fxKind` 文面→種類・`markFx` その日の記録・`pxFxShop` 店に付くもの・`pxFxTop` 手前の人物や水や煙）。種類は `FXK`。pixel.js の `drawPx` から呼ぶ（pixel.js の後に読む） |
 | `js/share.js` | 倒産ポップアップ `syncOver`・SNS共有（リザルト画像・Xへの投稿・文面のコピー。文面と共有は `CG.share`） |
 | `js/amazake.js` | かまくらボーナスの日（`kamaTick`）と甘酒ミニゲーム（`amaStart`・`syncAma`・`amaClose`） |
@@ -69,6 +70,9 @@
 ## 6. テスト
 
 - `node shop-sim/dev/server.mjs` で本物の `worker/index.js` を手元で動かす（http://localhost:8788/shop-sim/、D1 はメモリのまね、受け取ったログは `/__debug`）。
+- **まとめて流す：`PW_CHROME=/opt/pw-browsers/chromium python3 shop-sim/dev/test-all.py [名前の一部 …]`**（v2.5.1〜。サーバー2つも自動で起動。変更を出す前に全部流す）。
+- `test-v251.py`：v2.5.1（夜の割れた窓・いつものお店だけのイベント・倒産ライン）と v2.4.4（月末の支払い・保存の間引き・壊れたセーブ）の確認。
+- `node shop-sim/dev/sim/run.js 30 504 margin easy normal hard inferno`：ボットの早回しで、難易度ごとの倒産・ノルマ達成を測る（会社・預金は使わない遊び方）。
 - `python3 shop-sim/dev/test-debuglog.py [出力先]`：デバッグログの送信と「投資できない理由」の確認（上のサーバーを先に起動）。
 - `python3 shop-sim/dev/test-v230.py [出力先]`：v2.3.0 の確認（スタイルの選択・出店・営業・店へ行ったときの商品と色・改装・シーシャ屋・読み直し・クリア演出・広告がふだん出ないこと・`?ad=test` での融資・スタイル解放・復活）。リポジトリ直下で `python3 -m http.server 8090` を先に起動。この作業環境では Python の Playwright の版が中の Chromium と合わないことがあるので、そのときは `PW_CHROME=/opt/pw-browsers/chromium` を付ける。
 - `python3 shop-sim/dev/test-v233.py`：v2.3.3 の確認（文字の入力中は上の部分とタブバーをたたみ、やめると戻る。PC 幅ではたたまない）。リポジトリ直下で `python3 -m http.server 8090` を先に起動。

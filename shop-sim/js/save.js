@@ -59,7 +59,15 @@ function checkSave(o) {
 
 /** 古い版のデータを今の形にそろえる（足りない項目は初期値で埋める） */
 function loadFix(o) {
-    const s = Object.assign(fresh(), o.data);
+    const base = fresh(), s = Object.assign(base, o.data);
+    // v2.4.4：入れ子の項目は足りないキーを初期値で埋める。数値の項目が壊れて NaN などになっていたら初期値へもどす
+    Object.keys(base).forEach(k => {
+        const d = fresh()[k], v = s[k];
+        if (typeof d === 'number' && !(typeof v === 'number' && isFinite(v)))
+            s[k] = d;
+        else if (d && typeof d === 'object' && !Array.isArray(d) && v && typeof v === 'object')
+            s[k] = Object.assign(d, v);
+    });
     ['up', 'sd'].forEach(k => {
         s[k] = PRODUCTS.map((_, i) => (s[k] && s[k][i]) || 0);
     });

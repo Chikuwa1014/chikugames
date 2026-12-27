@@ -23,7 +23,7 @@ SETUP = """(o)=>{ newGame('normal'); state.slots=10; state.ad=18; state.clerk=1;
   state.day=o.day; state.phase='open'; state.dSold=10; state.dRev=1000000; state.money=o.money; state.sv=o.sv;
   if (o.empty) state.shelf.forEach(s=>{ if (s) s.st=0; });
   const R=Math.random; Math.random=()=>0.99; try { endDay(); } finally { Math.random=R; }
-  return { over: !!state.over, money: state.money, sv: state.sv, limit: LIMIT, log: (state.log||[]).slice(-6) }; }"""
+  return { over: !!state.over, money: state.money, sv: state.sv, limit: bankLine(), log: (state.log||[]).slice(-6) }; }"""
 
 with sync_playwright() as p:
     b = p.chromium.launch(**({'executable_path': os.environ['PW_CHROME']} if os.environ.get('PW_CHROME') else {}))
@@ -59,8 +59,8 @@ with sync_playwright() as p:
       state.own=[0,1,2,3,4,5,6,7,8,9]; state.shelf=state.own.map(id=>({id,st:50})); hireMgr(); coFound('テスト商会', 1000000); state.qual=true;
       for (let i=1;i<3;i++){ state.stores.forEach(x=>x.qual=true); state.qual=true; coOpen('店'+(i+1), 'suburb'); coSwitch(0); }
       state.day=10; state.phase='open'; state.dSold=10; state.sv=0;
-      LIMIT = -Math.floor(quota() * difficulty().bank / 1000) * 1000;
-      const lim=LIMIT; let m0=0; const cd=coDaily; coDaily=function(){ m0=state.money; cd(); };
+      const lim = bankLine();
+      let m0=0; const cd=coDaily; coDaily=function(){ m0=state.money; cd(); };
       state.money = lim - 1;
       const R=Math.random; Math.random=()=>0.99; try { endDay(); } finally { Math.random=R; coDaily=cd; }
       return { over: !!state.over, before: m0, after: state.money, lim }; }""")

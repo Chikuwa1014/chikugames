@@ -5,9 +5,6 @@
 /** 店員の時給（難易度で変わる） */
 let WAGE = 1195;
 
-/** 倒産ライン（毎日の閉店時に再計算） */
-let LIMIT = -1000;
-
 /** 新規ゲームの初期状態 */
 const fresh = () => ({
     money: 5000,
@@ -131,8 +128,20 @@ const addLog = (t, noHist) => {
     state.log = state.log.slice(0, 3);
 };
 
+/** 営業中の毎秒の保存の間引き（v2.4.4）：5秒おきだけ書く。閉店・営業中以外・止めたとき・画面を離れるときは必ず書く */
+const saveTick = () => {
+    if (state.phase !== 'open' || state.paused || Date.now() - lastSv >= 5000)
+        save();
+};
+['pagehide', 'visibilitychange'].forEach(ev => addEventListener(ev, () => {
+    if (ev === 'pagehide' || document.visibilityState === 'hidden')
+        save();
+}));
+
 /** ブラウザへ保存 */
+let lastSv = 0;
 const save = () => {
+    lastSv = Date.now();
     try {
        localStorage.setItem(KEY, JSON.stringify(state));
     }

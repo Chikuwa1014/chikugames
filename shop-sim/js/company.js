@@ -30,7 +30,7 @@ const LOCS = {
     downtown: { n: '繁華街', e: '🌃', d: '治安は悪いが来店数が多い・テナント料ふつう', cust: 1.45, crime: 2.2, fee: 1, dis: 1, cost: 5000000 },
     uptown: { n: '高級住宅街', e: '🏰', d: '治安がよい・高級な品が売れる・テナント料が高い', cust: 0.9, crime: 0.5, fee: 1.6, dis: 1, cost: 8000000, pref: id => id >= 5 ? 2.5 : id <= 2 ? 0.6 : 1 },
     dept: { n: 'デパート', e: '🏬', d: '治安最高・まんべんなく売れる・テナント料が高い・災害の被害なし', cust: 1.15, crime: 0.15, fee: 1.8, dis: 0, cost: 12000000, indoor: 1 },
-    station: { n: '駅ナカ', e: '🚉', d: '治安ふつう・飲食物と雑誌が売れやすい・テナント料ふつう・災害の被害が少し多い', cust: 1.25, crime: 1, fee: 1.1, dis: 1.3, cost: 6000000, indoor: 1, pref: id => [0, 1, 2, 4].includes(id) ? 2 : 1 },
+    station: { n: '駅ナカ', e: '🚉', d: '治安ふつう・飲食物と雑誌が売れやすい・テナント料ふつう・災害の被害が少し多い', cust: 1.25, crime: 1, fee: 1.1, dis: 1.3, cost: 6000000, indoor: 1, pref: id => [PID.onigiri, PID.drink, PID.snack, PID.magazine].includes(id) ? 2 : 1 },
     shisha: { n: 'シーシャ屋', e: '💨', d: '治安ふつう・フレーバーを売る・テナント料ふつう・災害ふつう（ほかの出店場所すべてに出すと解放）', cust: 1, crime: 1, fee: 1, dis: 1, cost: 5000000, kind: 'shisha' }
 };
 

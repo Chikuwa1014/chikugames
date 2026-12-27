@@ -18,7 +18,7 @@ const demandFactor = () => Math.min(1.6, Math.max(0.5, 1 - (state.margin - 40) *
 const loanPay = () => state.loans.reduce((a, l) => a + l.pay, 0);
 
 /** 月末の支払い予想（v1.5.3〜）：月末の閉店処理（engine.js）と同じ式。テナント料＋決済手数料（今月の売上×3.75%×決済数）＋融資返済＋自分の月収＋店員の給料（ここまでの未払い分） */
-const payForecast = () => tenantFee() + Math.round(state.mSales * 0.0375 * state.pays.length) + loanPay() + (state.sal || 0) + Math.round(state.mWage || 0) + mgrPay();
+const payForecast = () => monthFees().total;
 
 /** 1日の営業ティック数 */
 const dayTicks = () => (state.closeH - state.openH) * 5;
@@ -40,8 +40,16 @@ function quotaParts() {
 
 /** 今月の売上ノルマ（損益分岐点＋前月比） */
 function quota() {
-    const b = (tenantFee() + loanPay() + state.sal + wageDay() * MD + mgrPay()) / Math.max(0.05, state.margin / 100 - 0.0375 * state.pays.length);
-    return r100(state.prev == null ? b : Math.max(b, state.prev * difficulty().gr));
+    return quotaParts().q;
+}
+
+/** 倒産ライン（ノルマに難易度の割合をかけたマイナスの額。いまの状態から毎回計算する。v2.5.1〜） */
+const bankLine = () => -Math.floor(quota() * difficulty().bank / 1000) * 1000;
+
+/** 月末に引かれる費用の内訳（v2.4.4：月末の閉店処理と支払い予想で同じ式を使う） */
+function monthFees() {
+    const f = tenantFee(), cf = Math.round(state.mSales * 0.0375 * state.pays.length), lp = loanPay(), sal = state.sal || 0, wg = Math.round(state.mWage || 0), mp = mgrPay();
+    return { f, cf, lp, sal, wg, mp, total: f + cf + lp + sal + wg + mp };
 }
 
 /** 投資の費用 */
@@ -77,7 +85,20 @@ const upCost = (id, L) => r100(PRODUCTS[id].b * 15 * Math.pow(1.8, L));
 
 /** 客の性別による商品の買いやすさ */
 // スタイルの店は、スタイルの「よく買う人」（m 男性・f 女性が2.5倍、もう片方は0.5倍。v2.3.0〜）
-const gf = (id, g) => isShisha() ? 1 : styAlt() ? ({ m: g ? 0.5 : 2.5, f: g ? 2.5 : 0.5 }[styAlt().items[id].g] || 1) : (id === 6 || id === 9) ? (g ? 0.5 : 2.5) : (id === 5 || id === 7) ? (g ? 2.5 : 0.5) : 1;
+const GENDER = { [PID.earphone]: 'm', [PID.watch]: 'm', [PID.cosme]: 'f', [PID.rice]: 'f' };
+const gf = (id, g) => {
+    const k = isShisha() ? '' : styAlt() ? styAlt().items[id].g : GENDER[id];
+    return k === 'm' ? (g ? 0.5 : 2.5) : k === 'f' ? (g ? 2.5 : 0.5) : 1;
+};
+
+/** 「いつものお店」か（おにぎりブーム・超セレブなど、商品の番号で決まるイベントはこの店だけ。v2.5.1〜） */
+const isPlain = () => !isShisha() && !styAlt();
+
+/** いつものお店で、その商品が最終段階（Lv7）まで上がって棚に並んでいるか */
+const maxed = id => isPlain() && state.up[id] === 7 && state.shelf.some(s => s && s.id === id);
+
+/** おにぎりブームが効く商品か（ブーム中に別のスタイルへ改装したら効かない） */
+const riceBoom = id => state.rb > 0 && id === PID.onigiri && isPlain();
 
 /** アップグレードと原価変動を商品へ反映 */
 function applyUp() {

@@ -1,22 +1,23 @@
-// ちいさなお店（ハード）を本物の計算のまま早回しで遊ぶボット。ページの中で動かす。
+// ちいさなお店を（難易度は opt.diff。無いときはハード）本物の計算のまま早回しで遊ぶボット。ページの中で動かす。
 // 戦略：ふつうに上手なプレイヤー。予備のお金を残してから投資する。
 window.SIM = function (opt) {
-    opt = Object.assign({ days: 252, slotRule: 'margin', seed: 0 }, opt || {}, window.SIMOPT || {});
+    opt = Object.assign({ days: 252, slotRule: 'margin', diff: 'hard' }, opt || {}, window.SIMOPT || {});
     render = () => {};
     const EV = [];
     const AE = addEvent;
     addEvent = (t, b) => { EV.push(state.day + ':' + t); return AE(t, b); };
     Storage.prototype.setItem = function () {};
-    newGame('hard');
+    newGame(opt.diff);
     state.paused = false;
     const T = tick;
     const months = [];
-    let spent = 0, firstClerkFull = null, cashOk = null, ceiling = null;
+    let lastQ = 0, spent = 0, firstClerkFull = null, cashOk = null, ceiling = null;
     const fixed = () => tenantFee() + loanPay() + state.sal + wageDay() * MD;
     const restockCost = () => state.shelf.filter(Boolean).reduce((a, s) => a + state.cap * PRODUCTS[s.id].c, 0);
     let missWeek = [], noManual = 0;
     const pay = c => { spent += c; };
     for (let d = 0; d < opt.days && !state.over; d++) {
+        lastQ = quota();
         nextDay();
         if (state.over)
             break;
@@ -48,7 +49,7 @@ window.SIM = function (opt) {
         // 月末の直後：記録と、自分の月収の見直し
         if (state.day % MD === 0) {
             const s = state.prev || 0;
-            months.push({ m: state.day / MD, sales: s, fixed: fixed(), tenant: tenantFee(), slots: state.slots, ad: state.ad, cap: state.cap, clerk: state.clerk, sk: state.sk || 0, money: Math.round(state.money), happy: Math.round(state.happy) });
+            months.push({ m: state.day / MD, sales: s, quota: lastQ, fixed: fixed(), tenant: tenantFee(), slots: state.slots, ad: state.ad, cap: state.cap, clerk: state.clerk, sk: state.sk || 0, money: Math.round(state.money), happy: Math.round(state.happy) });
             const gp = s * (state.margin / 100 - 0.0375 * state.pays.length) - (fixed() - state.sal);
             state.sal = Math.max(0, Math.min(330000, Math.floor(gp * 0.4 / 10000) * 10000));
         }
@@ -141,5 +142,5 @@ window.SIM = function (opt) {
             break;
         }
     }
-    return { ev: EV.slice(-6), money: Math.round(state.money), limit: LIMIT, over: state.over, overMsg: state.overMsg || '', day: state.day, months, firstClerkFull, cashOk, ceiling, spent };
+    return { ev: EV.slice(-6), money: Math.round(state.money), limit: bankLine(), over: state.over, overMsg: state.overMsg || '', day: state.day, months, firstClerkFull, cashOk, ceiling, spent };
 };

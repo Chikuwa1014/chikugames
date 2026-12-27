@@ -63,12 +63,18 @@ function resultImage() {
     g.fillStyle = '#ff6b76';
     g.font = '900 60px ' + F;
     g.fillText('倒産しました…', 48, 164);
-    // ドット絵（v2.0.0〜 実体は 768×368。576×276 へ縮めるので、ドットがつぶれないようになめらかに縮める）
+    // ドット絵（v2.5.0〜 実体は 240×115。576×276 は割り切れないので、いちど5倍に広げてからなめらかに縮める）
     g.fillStyle = '#27473e';
     g.fillRect(42, 194, 588, 288);
+    const big = document.createElement('canvas');
+    big.width = 1200;
+    big.height = 575;
+    const bg = big.getContext('2d');
+    bg.imageSmoothingEnabled = false;
+    bg.drawImage(byId('px'), 0, 0, 1200, 575);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(byId('px'), 48, 200, 576, 276);
+    g.drawImage(big, 48, 200, 576, 276);
     // 成績
     const d = Math.max(state.day, 1), m = Math.floor((d - 1) / MD) + 1;
     const rows = [

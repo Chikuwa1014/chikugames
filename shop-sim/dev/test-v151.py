@@ -85,11 +85,11 @@ with sync_playwright() as p:
     pg, errs = new_page(b)
     pg.evaluate("""()=>{ state.day=2; state.phase='closed'; state.weather=1; state.fx=['boom','pay']; state.fxd=2; state.bad=undefined; render(); }""")
     pg.wait_for_timeout(700)
-    LIT = (255, 243, 196)
+    LIT = (255, 224, 122)
 
     def px(x, y):
-        # v2.0.0〜 canvas の実体は 768×368（実ピクセル 384×184 の2倍）
-        return pg.evaluate("([x,y])=>Array.from(cx.getImageData(x*2,y*2,1,1).data).slice(0,3)", [x, y])
+        # v2.5.0〜 canvas の実体は 240×115（x・y は論理座標の2倍 384×184）
+        return pg.evaluate("([x,y])=>Array.from(cx.getImageData(Math.round(x*.625),Math.round(y*.625),1,1).data).slice(0,3)", [x, y])
 
     # 行列の2人目（論理 x=113、頭のかみの毛は実ピクセル (X+2..X+8, Y)）。窓の下端は論理 y=60 → 実 120
     head = px(113 * 2 + 4, 57 * 2 + 1)

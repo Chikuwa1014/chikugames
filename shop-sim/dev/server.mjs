@@ -20,6 +20,7 @@ const DEBUG_DB = {
       bind(...a) { st.args = a; return st; },
       async first(col) { if (/COUNT/.test(sql)) return col ? rows.length : { n: rows.length }; return null; },
       async run() {
+        if (/play_counts/.test(sql)) return { success: true };   // プレイ回数は数えない（デバッグログと混ぜると /__debug が落ちる）
         const [game, version, code, note, body, ua] = st.args;
         rows.push({ id: rows.length + 1, game, version, code, note, body, ua, at: new Date().toISOString() });
         return { success: true };

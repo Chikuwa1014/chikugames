@@ -7,7 +7,8 @@ let lastSale = '';
 
 /** 閉店処理（盗難・月末・倒産判定） */
 function endDay() {
-    LIMIT = -Math.floor(quota() * difficulty().bank / 1000) * 1000;
+    // 倒産ラインは、今日の盗難・月末の支払いで店の状態が変わる前の値で決める
+    const line = bankLine();
     state.gu = false;
     if (state.dSold > 0 && Math.random() < 0.01 * difficulty().ev * locF('crime')) {
         state.happy = clamp100(state.happy - 5);
@@ -32,7 +33,7 @@ function endDay() {
         state.overMsg = '幸福度5%未満が7日続き、店主は限界を迎えて店を続けられなくなりました。';
         addLog(state.overMsg);
     }
-    if (!isShisha() && !styAlt() && state.up[3] === 7 && state.shelf.some(s => s && s.id === 3) && state.dSold > 0 && Math.random() < 0.1) {
+    if (maxed(PID.pen) && state.dSold > 0 && Math.random() < 0.1) {
         const k = 0.05 + Math.random() * 0.2, a = Math.round(state.dRev * k);
         state.money -= guard(a);
         addEvent('🥷 ダイヤモンド万年筆を狙った泥棒が侵入！売上金の' + Math.round(k * 100) + '%（' + yen(a) + '）が盗まれました' + (state.clerk > 0 ? '。店員が疑われました' : ''), 1);
@@ -74,9 +75,8 @@ function endDay() {
         }
     }
     if (state.day > 0 && state.day % MD === 0) {
-        const f = tenantFee(), q = quota(), ok = state.mSales >= q, cf = Math.round(state.mSales * 0.0375 * state.pays.length), lp = loanPay();
-        const wg = Math.round(state.mWage || 0), mp = mgrPay();
-        state.money -= f + cf + lp + state.sal + wg + mp;
+        const q = quota(), ok = state.mSales >= q, { f, cf, lp, wg, mp, total } = monthFees();
+        state.money -= total;
         state.mWage = 0;
         state.prev = state.mSales;
         (state.msl = state.msl || []).push(state.mSales);
@@ -106,7 +106,7 @@ function endDay() {
     }
     state.phase = 'closed';
     coDaily();
-    overCheck();
+    overCheck(line);
     clrCheck();
     sbCheck();
 }
@@ -115,19 +115,19 @@ function endDay() {
  * 資金の倒産判定（v2.4.3）。ほかの店のその日の売上（coDaily）が入った後に呼ぶ。
  * 倒産ラインを下回る・商品が尽きて資金がマイナスのときは、先に預金から自動で引き出し、それでも足りないときだけ倒産にする。
  */
-function overCheck() {
+function overCheck(line = bankLine()) {
     if (state.over)
         return;
     const empty = () => state.shelf.every(s => !s || s.st <= 0);
-    if ((state.money < LIMIT || (state.money < 0 && empty())) && (state.sv || 0) > 0) {
+    if ((state.money < line || (state.money < 0 && empty())) && (state.sv || 0) > 0) {
         const w = Math.min(state.sv, Math.ceil(-state.money));
         state.money += w;
         state.sv -= w;
         addLog('🏦 預金から' + yen(w) + 'を自動で引き出しました。');
     }
-    if (state.money < LIMIT) {
+    if (state.money < line) {
         state.over = true;
-        addLog('資金が' + fmt(LIMIT) + '円を下回り、倒産しました。');
+        addLog('資金が' + fmt(line) + '円を下回り、倒産しました。');
     }
     else if (state.money < 0 && empty()) {
         state.over = true;
@@ -261,7 +261,7 @@ function tick() {
             state.dF = (state.dF || 0) + 1;
         else
             state.dM = (state.dM || 0) + 1;
-        const wt = sh.map(t => Math.pow(80 / PRODUCTS[t.id].c, 0.6) * gf(t.id, g) * locPref(t.id) * (state.rb > 0 && t.id === 0 ? 1.8 : 1));
+        const wt = sh.map(t => Math.pow(80 / PRODUCTS[t.id].c, 0.6) * gf(t.id, g) * locPref(t.id) * (riceBoom(t.id) ? 1.8 : 1));
         let x = Math.random() * wt.reduce((a, b) => a + b, 0), s = sh[sh.length - 1];
         for (let i = 0; i < sh.length; i++) {
             if ((x -= wt[i]) < 0) {
@@ -276,7 +276,7 @@ function tick() {
                 state.gauge = Math.max(0, state.gauge - 3);
             continue;
         }
-        const p = PRODUCTS[s.id], pp = priceOf(p), q = Math.min(s.st, Math.round((1 + (Math.random() < 0.25 + 0.05 * state.ad ? 1 : 0) + (state.boom > 0 && Math.random() < 0.5 ? 1 : 0)) * (state.rb > 0 && s.id === 0 ? 1.8 : 1)));
+        const p = PRODUCTS[s.id], pp = priceOf(p), q = Math.min(s.st, Math.round((1 + (Math.random() < 0.25 + 0.05 * state.ad ? 1 : 0) + (state.boom > 0 && Math.random() < 0.5 ? 1 : 0)) * (riceBoom(s.id) ? 1.8 : 1)));
         s.st -= q;
         state.sd[s.id] += q;
         bc++;
@@ -330,5 +330,5 @@ function tick() {
         endDay();
     }
     render();
-    save();
+    saveTick();
 }
