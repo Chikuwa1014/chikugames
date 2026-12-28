@@ -128,7 +128,7 @@
 - 共通の世界観は「おでん横丁」。主人公は**ちくわくん**、敵は**こんにゃん**などおでんの具がモチーフ。ゲームに合えば、この世界観とキャラを使い回してよい。
 - ブランドの色：ちくわ色 `#C9772E`・`#E9A55B`・`#F3DDB2`。トップページは明るい／暗いの両方に対応している。各ゲームの配色は自由。
 - 外部から読み込んでよいのは Google Fonts と cdnjs（`cdnjs.cloudflare.com`）だけ。読み込めなくても遊べるようにする。
-- **外部ライブラリ**（2026-11-08 開発者が決定）：ゲームで使うライブラリは、CDN から読まず `common/lib/<名前>/<版数>/` に置いて配る。ライセンスの文書を同じ場所に置く。版を上げるときは新しい版数のフォルダを作り、公開済みのゲームが使う古い版は消さない。いまあるもの：three.js 0.170.0（3D。`common/lib/three/0.170.0/`。`gomibako-shooter/` で使用）。Babylon.js 7.54.3（3D。`common/lib/babylon/7.54.3/`。本体と glTF 読み込みの `babylonjs.loaders.min.js`。2026-12-15 に `kenkyujo/` の昇格で号口にも置いた）。
+- **外部ライブラリ**（2026-11-08 開発者が決定）：ゲームで使うライブラリは、CDN から読まず `common/lib/<名前>/<版数>/` に置いて配る。ライセンスの文書を同じ場所に置く。版を上げるときは新しい版数のフォルダを作り、公開済みのゲームが使う古い版は消さない。いまあるもの：three.js 0.170.0（3D。`common/lib/three/0.170.0/`。`gomibako-shooter/` で使用）。Babylon.js 7.54.3（3D。`common/lib/babylon/7.54.3/`。本体と glTF 読み込みの `babylonjs.loaders.min.js`。2026-12-15 に `kenkyujo/` の昇格で号口にも置いた。`holy-ride/` でも使用）。
 
 ## 9. 保存（localStorage）
 
@@ -207,7 +207,7 @@
 | `ad.js` | **リワード広告**（2026-10-30〜。AdSense の Ad Placement API の `adBreak`）。**いまは出さない**：`CG.ad.on` が false のあいだは `ready()` が false で、広告サービスも読み込まない。出すのは AdSense の許可が降りて、開発者が指示してから（`on` と `client` に `ca-pub-…`）。URL に `?ad=test` を付けると「数秒待つだけの仮の広告」で試せる | `if (CG.ad.ready())` でボタンを出し、`CG.ad.reward({ kind, name }).then(ok => …)`。種類は `CG.ad.kinds()`（`m`＝ごほうびの倍率）。core の後に読む |
 | `yokocho.css`・`chara.js`・`noren.js` | **おでん横丁の部品**（2026-11-11 に号口へ。トップが使う）。`yokocho.css`：色（`--yk-*`）・書体・のれん型の戻るボタン `cg-noren`。`chara.js`：ちくわくんの絵 `CG.chara`。`noren.js`：「← 横丁へ」`CG.noren.mount(null, { href: '../', ai })` | 使い方は `common/README.md`。`chara.js` は core の後に読む。Web フォントの読み込みはゲーム側 |
 | `room.js` | **オンライン対戦のルーム作成**（10 章の方式）。ロビー画面つき | `CG.room.create({ max, name, onMessage… })`、`CG.room.lobby(el, room, { nameKey })`。`WS_GAMES` にフォルダ名を足す |
-| `pad.js` | **コントローラー**（Gamepad API。2026-12-15 に `kenkyujo/` の昇格で号口へ） | `CG.pad`（使い方はファイルの先頭）。ボタン番号の確かめは β の `padcheck/` |
+| `pad.js` | **コントローラー**（Gamepad API。2026-12-15 に `kenkyujo/` の昇格で号口へ。2026-12-28 に、コントローラーが 2 つ見えるときは最後に押したほうを使う・SVG は選ばない・`opts.range`・`raw()`・`all()` を足した） | `CG.pad`（使い方はファイルの先頭）。ボタン番号の確かめは β の `padcheck/` |
 | `common.css` | ロビー画面・送信欄の見た目（`--cg-accent` などで色を変えられる） | `room.js` のロビーか `debug.js` の `mount` を使うときだけ読む |
 
 - **v1 のふるまいを変えない。** 使っているゲームが壊れる変更が必要になったら `common/v2/` を作り、ゲームごとに移る。足すだけの変更（新しい関数）は v1 に足してよい。
@@ -216,7 +216,7 @@
 - テスト：`common/dev/room-test.html`（ルームの見本）と `python3 common/dev/test-room.py`、親の接続が黙って切れたときの `node common/dev/test-reconnect.cjs`（どちらも `node roulette/dev/server.mjs` を先に起動）。
 - 仲介（`worker/index.js` の `MultiRoom`）は、`{"type":"ping"}` に `pong` を返す・`?join=1` で親がいなければ `nohost`・`?reclaim=<key>` で親が古い接続と入れかわる（2026-10-31。キャリア回線で親の接続が黙って切れ、子が「その部屋は見つかりません」になる不具合の修正）。パラメータを送らない古い版・ルーレット・バトルオセロの動きは変わらない。
 - **デバッグ報告の対応履歴**（D1 `chikuwa-debug`、2026-10-25〜）：報告（`debug_logs`）を直したら、対応の記録を `debug_handling`（`log_id`・`status`・`version`・`note`・`at`。履歴なので足していく）に 1 行足す。最新の状態は見る用のビュー `debug_logs_status`（`status`・`handled_ver`・`handled_note`・`handled_at`）で見る。記録のない報告は `open`（未対応）。`status`：`open`（未対応）・`fixed`（修正してコミット済み・まだ号口に出していない）・`released`（号口に公開済み）・`hold`（保留）・`wontfix`（直さない）・`dup`（別の報告と同じ。`note` に番号）・`info`（不具合ではない・テスト送信）。`fixed` のものは号口へ push したら `released` を足す。報告を直す・保留にする・直さないと決めたときに、そのつど足す（根拠がないものは書かない）。
-- 使っているゲーム：`shop-sim`（core・share・save・debug・move・ad）、`hayaoshi-chikupon`（core・share・room・save・move）、`horimogu`（core・share・room・save・move・debug。room の `takeOver`・`rejoin` を使う）、`stage-kobo`・`roulette`・`battle-othello`（core・save・move）、`ugokase-chikuwa`（core・save・move・debug）、`chikunator`（core・share・save・move・ad）、`kenkyujo`（core・share・save・move・pad）。
+- 使っているゲーム：`shop-sim`（core・share・save・debug・move・ad）、`hayaoshi-chikupon`（core・share・room・save・move）、`horimogu`（core・share・room・save・move・debug。room の `takeOver`・`rejoin` を使う）、`stage-kobo`・`roulette`・`battle-othello`（core・save・move）、`ugokase-chikuwa`（core・save・move・debug）、`chikunator`（core・share・save・move・ad）、`kenkyujo`（core・share・save・move・pad）、`holy-ride`（core・share・save・move・pad・debug）。
 - **プレイ回数**（2026-12-17〜。数え始めは号口への push の日）：`CG.init()` が開いたときに `/<フォルダ>/play` へ 1 回送る（同じタブの再読み込みは数えない。sessionStorage の `cg-played-<フォルダ>`）。`worker/index.js` の `countPlay` が D1 `chikuwa-debug` の `play_counts`（`env`・`game`・`day`＝日本時間の日付・`n`）に足す。`env` は `wrangler.jsonc` の `PLAY_ENV`（号口 `main`・β `beta`）。IP・UA は保存しない。`<フォルダ>/index.html` があるゲームだけ数えるので、新しいゲームは `CG.init()` を呼べば自動で数えられる。集計は `SELECT game, SUM(n) FROM play_counts WHERE env='main' GROUP BY game`。
 - **新しいゲームにも `move.js` の欄を付ける**（5 章の「セーブの持ち運び」）。保存キーを増やしたら `keys` にも足す。
 - `room.js` のロビーは、`?room=` 付き（招待リンク・QR）で開くと部屋コードを入れておく。名前欄（`nameKey`）があるときは名前を入れてから「参加する」を押してもらい、無いときはそのまま自動で参加する（2026-10-24。途中参加で名前を入れられない不具合の修正）。
@@ -306,6 +306,7 @@ iPhone の Safari は `user-scalable=no` を無視するので、viewport だけ
 | `nukadoko/` | ぬか床そだて | `nukadoko-save-v1`・`nukadoko-challenge-v1`・`nukadoko-best-v1`（`nukadoko/CLAUDE.md`） |
 | `chikunator/` | チクネーター（思い浮かべた食べ物を当てる推理ゲーム） | `chikunator-v1`（`chikunator/CLAUDE.md`） |
 | `kenkyujo/` | サイレント夜（3D脱出ホラー） | `kenkyujo-save-v1`・`kenkyujo-best`・`kenkyujo-char`・`kenkyujo-ends`・`kenkyujo-tut` ほか（`kenkyujo/CLAUDE.md`） |
+| `holy-ride/` | サイレント・ダウンヒル（3Dスノーボード） | `holy-ride-v1`・`holy-ride:lang`・`holy-ride-v1-debuglog`（`holy-ride/CLAUDE.md`） |
 
 β版のゲーム一覧（公開の種類と状態）は、β版リポジトリの `cards.js` と `README.md` を参照する。
 
