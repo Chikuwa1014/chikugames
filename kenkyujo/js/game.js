@@ -627,14 +627,18 @@
   const corpseM = mat('corpseM', { color: hex('#3a444c'), emissive: hex('#06090c'), spec: new C3(.5, .55, .6) });
   const screenM = mat('screenM', { color: hex('#121518'), spec: new C3(.2, .2, .2) });   // 画面のふち・裏（絵は screenOn）
   const hides = lockers.map(l => ({ x: l.x, z: l.z, ex: l.x + 1, ez: l.z, yaw: Math.PI / 2, what: 'ロッカー' }));
+  // 絵の中の文字：書体の読みこみが場面づくりに間に合わないので、読めたときに同じ絵をもう一度描く
+  let inks = [];
+  const ink = (t, draw) => { draw(); t.update(); if (inks) inks.push(() => { draw(); t.update(); }); };
+  if (document.fonts && document.fonts.load) Promise.all(['700 20px "SY UI"', '700 20px "SY Title"'].map(f => document.fonts.load(f, '非常口'))).catch(() => { }).then(() => { const q = inks; inks = null; q.forEach(f => f()); }); else inks = null;
   function fitFont(c, text, size, max) {   // 幅 max におさまる大きさの文字にする（端末で書体の幅がちがっても切れない）
-    const font = px => { c.font = `bold ${px}px "Hiragino Sans","Noto Sans JP",sans-serif`; };
+    const font = px => { c.font = `bold ${px}px "SY UI","Hiragino Sans","Noto Sans JP",sans-serif`; };
     font(size); const w = c.measureText(text).width; if (w > max) font(Math.floor(size * max / w));
   }
   function sign(text, x, y, z, ry, w = 1.6, h = .4, fg = '#e8ecef', bg = '#283036') {   // 研究施設の表示板
     const W = Math.round(128 * w / h), t = new B.DynamicTexture('sign', { width: W, height: 128 }, scene, true), c = t.getContext();   // 板と同じ縦横の比（文字がのびない）
-    c.fillStyle = bg; c.fillRect(0, 0, W, 128); c.fillStyle = fg; fitFont(c, text, 56, W - 40);
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, 66); t.update();
+    ink(t, () => { c.fillStyle = bg; c.fillRect(0, 0, W, 128); c.fillStyle = fg; fitFont(c, text, 56, W - 40);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, 66); });
     const m = mat('signM', { tex: t, emissive: new C3(.25, .25, .25) });
     const pl = B.MeshBuilder.CreatePlane('sign', { width: w, height: h }, scene); pl.material = m; pl.position.set(x, y, z); pl.rotation.y = ry; pl.isPickable = false;
     signs.push(pl);
@@ -722,7 +726,7 @@
   const noiseTex = mons[2];
   // 画面の箱の前に、絵の出る面をはる（箱は暗いふち。調べる当たりは箱のまま）。side：-1＝箱の -z 側、1＝+z 側
   function screenOn(b, w, h, d, side, draw) {
-    const W = 512, H = Math.round(512 * h / w), t = new B.DynamicTexture('scr', { width: W, height: H }, scene, true); draw(t.getContext(), W, H); t.update();
+    const W = 512, H = Math.round(512 * h / w), t = new B.DynamicTexture('scr', { width: W, height: H }, scene, true); ink(t, () => { const c = t.getContext(); c.textAlign = 'start'; c.textBaseline = 'alphabetic'; draw(c, W, H); });
     const m = mat('scrM', { color: C3.Black(), emissive: new C3(.82, .82, .82), tex: t }); m.disableLighting = true;
     const pl = B.MeshBuilder.CreatePlane('scr', { width: w - .03, height: h - .03 }, scene); pl.material = m; pl.parent = b; pl.position.z = side * (d / 2 + .003); if (side > 0) pl.rotation.y = Math.PI; pl.isPickable = false;
     signs.push(pl);   // にじませない（文字が読めるように）
@@ -812,11 +816,11 @@
   const leafM = mat('leafM', { color: hex('#2f6a32') });
   function poster(lines, x, y, z, ry, w, h, meta, o = {}) {   // 文字の板（展示パネル・ホワイトボード・ロゴ）
     const t = new B.DynamicTexture('poster', { width: 512, height: Math.round(512 * h / w) }, scene, true), c = t.getContext(), H = Math.round(512 * h / w);
-    c.fillStyle = o.bg || '#f6f8fa'; c.fillRect(0, 0, 512, H);
+    const paint = () => { c.fillStyle = o.bg || '#f6f8fa'; c.fillRect(0, 0, 512, H);
     if (o.draw) o.draw(c, H);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    lines.forEach((l, i) => { c.fillStyle = l[2] || o.fg || '#1d2a36'; fitFont(c, l[0], l[1], 512 - (o.pad ?? 28)); c.fillText(l[0], 256, H * (i + 1) / (lines.length + 1)); });
-    t.update();
+    lines.forEach((l, i) => { c.fillStyle = l[2] || o.fg || '#1d2a36'; fitFont(c, l[0], l[1], 512 - (o.pad ?? 28)); c.fillText(l[0], 256, H * (i + 1) / (lines.length + 1)); }); };
+    if (lines.length) ink(t, paint); else { paint(); t.update(); }   // 文字の無い板（肖像画）は、あとから読む絵を消さないよう 1 回だけ
     const m = mat('posterM', { tex: t, emissive: new C3(o.glow || .3, o.glow || .3, o.glow || .3) });
     const pl = B.MeshBuilder.CreatePlane('poster', { width: w, height: h }, scene); pl.material = m; pl.position.set(x, y, z); pl.rotation.y = ry; pl.isPickable = false; signs.push(pl);
     if (meta) { const dz = Math.abs(Math.sin(ry)) > .5; hitbox(dz ? .3 : w, h, dz ? w : .3, x, y, z, meta); }
@@ -986,8 +990,8 @@
       if (c === 13) { x.fillStyle = '#f4f6f4'; x.fillRect(0, 0, W, H); x.fillStyle = '#2f7a4a'; x.fillRect(0, 0, W, 40); x.fillStyle = '#d4e0d6'; x.fillRect(0, 40, W, 30); x.fillRect(0, 40, 44, H);
         x.fillStyle = '#b8c4ba'; for (let i = 1; i < 11; i++) x.fillRect(0, 40 + i * 28, W, 1); for (let i = 0; i < 7; i++) x.fillRect(44 + i * 78, 40, 1, H);
         for (let r = 0; r < 9; r++) for (let k = 0; k < 6; k++) if ((r * 7 + k * 5) % 4) { x.fillStyle = k ? '#5a666e' : '#2a3a44'; x.fillRect(52 + k * 78, 78 + r * 28, 22 + (r * 13 + k * 17) % 40, 10); } }
-      else { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16324e'); g.addColorStop(1, '#0a1826'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = '#cfe0ee'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 40px sans-serif'; x.fillText('NERITECH', W / 2, H * .34);
-        x.strokeStyle = '#cfe0ee'; x.lineWidth = 2; x.strokeRect(W / 2 - 120, H * .55, 240, 38); x.font = '20px sans-serif'; x.fillText('ロックされています', W / 2, H * .55 + 72); }
+      else { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16324e'); g.addColorStop(1, '#0a1826'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = '#cfe0ee'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 40px "SY UI",sans-serif'; x.fillText('NERITECH', W / 2, H * .34);
+        x.strokeStyle = '#cfe0ee'; x.lineWidth = 2; x.strokeRect(W / 2 - 120, H * .55, 240, 38); x.font = '20px "SY UI",sans-serif'; x.fillText('ロックされています', W / 2, H * .55 + 72); }
     }); }
   p = at(16, 41, 0, .1);
   const gdA = box(1.6, .05, .8, woodL, p.x, .74, p.z, { kind: 'gdesk' }); solid(1.6, .76, .8, p.x, p.z);
@@ -1027,7 +1031,7 @@
   /* ---------- 血のあと・壁の文字（床と壁にはる絵） ---------- */
   function decal(w, h, draw, px, py, pz, rotY, rotX, pw, ph) {
     const t = new B.DynamicTexture('dec', { width: w, height: h }, scene, true); t.hasAlpha = true;
-    draw(t.getContext()); t.update();
+    ink(t, () => { const c = t.getContext(); c.clearRect(0, 0, w, h); draw(c); });
     const m = mat('decM', { tex: t, emissive: new C3(.06, 0, 0) }); m.useAlphaFromDiffuseTexture = true; m.backFaceCulling = false;
     const pl = B.MeshBuilder.CreatePlane('decal', { width: pw, height: ph }, scene);
     pl.material = m; pl.position.set(px, py, pz); pl.rotation.set(rotX, rotY, 0); pl.isPickable = false;
@@ -1040,7 +1044,7 @@
   for (const [c, r, dx, dz, ry] of [[2, 8.2, .2, 0, 0], [3, 9, 0, 0, 1.4], [5, 8, 0, 0, 0.3], [6, 6, 0, .1, 1.57], [9, 8, 0, 0, .1], [12, 9, 0, 0, 1.2]]) {
     const q = SY.cellPos(c, r, dx, dz); decal(128, 256, drag, q.x, .014, q.z, ry, Math.PI / 2, 1.1, 2.2);
   }
-  const wrote = (t, size) => x => { x.fillStyle = '#7a0b0b'; x.font = `bold ${size}px "Hiragino Mincho ProN","Yu Mincho",serif`; x.textAlign = 'center'; x.fillText(t, 256, 120);
+  const wrote = (t, size) => x => { x.fillStyle = '#7a0b0b'; x.font = `bold ${size}px "SY Title","Hiragino Mincho ProN","Yu Mincho",serif`; x.textAlign = 'center'; x.fillText(t, 256, 120);
     for (let i = 0; i < 16; i++) { const dx = 256 + (rnd(-1, 1)) * t.length * size * .45; x.fillRect(dx, 124, rnd(2, 4), rnd(20, 90)); } };
   { let q = SY.cellPos(5, 10, 0, .48); decal(512, 256, wrote('たすけて', 90), q.x, 1.5, q.z, Math.PI, 0, 1.8, .9);
     q = SY.cellPos(3, 6, 0, .48); decal(512, 256, wrote('うしろ', 100), q.x, 1.6, q.z, Math.PI, 0, 1.8, .9);

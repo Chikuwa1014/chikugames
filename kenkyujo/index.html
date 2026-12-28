@@ -14,21 +14,27 @@
 <meta property="og:url" content="https://games.chikuwa-hookah.com/kenkyujo/">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('kenkyujo-tutgo')==='1')document.documentElement.className='tutgo'}catch(e){}</script>
+<link rel="preload" href="assets/font/title.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 html.tutgo #title{display:none}
-:root{--bg:#050506;--panel:rgba(14,14,13,.8);--line:rgba(200,220,200,.16);--ink:#E6E4DA;--sub:#8F978C;--accent:#8FD39A;--red:#C2463A}
+/* 書体はゲームに入れてある（作り方は dev/font.py）。サイレント・ダウンヒルと同じ 2 つ：題名は Shippori Mincho B1、画面の文字は Zen Kaku Gothic New */
+@font-face{font-family:"SY Title";src:url(assets/font/title.woff2) format("woff2");font-weight:400 900;font-display:block}
+@font-face{font-family:"SY UI";src:url(assets/font/ui500.woff2) format("woff2");font-weight:400 500;font-display:block}
+@font-face{font-family:"SY UI";src:url(assets/font/ui700.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"SY UI";src:url(assets/font/ui900.woff2) format("woff2");font-weight:800 900;font-display:block}
+:root{--ui:"SY UI","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--ti:"SY Title","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;--bg:#050506;--panel:rgba(14,14,13,.8);--line:rgba(200,220,200,.16);--ink:#E6E4DA;--sub:#8F978C;--accent:#8FD39A;--red:#C2463A}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;touch-action:pan-x pan-y}
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--bg);color:var(--ink);font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-button{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button{font-family:var(--ui);-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 
 /* 上のバー */
 header{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:8px;
   padding:calc(6px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px));
-  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;pointer-events:none}
+  font-family:var(--ui);pointer-events:none}
 header a,header button{pointer-events:auto}
 header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 3px #000}
 #who{margin-left:auto;font-size:12px;color:var(--sub)}
@@ -41,8 +47,8 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 /* 背の低いスマホでも題名が上に切れないように、入らないときは上から並べて縦にすべらせる（1.1.1） */
 #title{justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #title>*{flex-shrink:0;touch-action:pan-y}
-.scr h1{margin:0;font-size:clamp(34px,10vw,60px);letter-spacing:.22em;font-weight:200;color:rgba(230,228,218,.62);
-  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;text-shadow:0 0 22px rgba(143,211,154,.28),0 0 2px rgba(230,228,218,.25)}
+.scr h1{margin:0;font-size:clamp(34px,10vw,60px);letter-spacing:.12em;font-weight:800;color:rgba(230,228,218,.62);
+  font-family:var(--ti);text-shadow:0 0 22px rgba(143,211,154,.28),0 0 2px rgba(230,228,218,.25)}
 .scr h1 small{display:block;font-size:13px;letter-spacing:.3em;color:var(--sub);margin-top:6px;font-weight:400}
 /* メインタイトル（2026-12-13）：白文字を RGB に分けてにじませ、ときどきジジっとずれる */
 .scr h1 .mt{position:relative;display:inline-block;color:rgba(240,238,230,.78);filter:blur(.3px)}
@@ -63,8 +69,8 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 @keyframes nz{0%{background-position:0 0}100%{background-position:0 18px}}
 @media (prefers-reduced-motion:reduce){.scr h1 .mt::before,.scr h1 .mt::after,.scr h1 .mt .nz{animation:none}}
 /* サブタイトル（2026-12-13）：両わきに細い線、少しにじむ明かり、ときどき揺らぐ */
-.scr h1 .sub{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",Georgia,serif;
-  font-size:clamp(11px,3.1vw,15px);letter-spacing:.55em;color:rgba(185,196,180,.42);font-style:italic;font-weight:300;filter:blur(.45px);
+.scr h1 .sub{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;font-family:var(--ti);
+  font-size:clamp(11px,3.1vw,15px);letter-spacing:.55em;color:rgba(185,196,180,.42);font-weight:800;filter:blur(.3px);
   text-shadow:2px 0 0 rgba(194,70,58,.22),-2px 1px 0 rgba(143,211,154,.18),0 0 9px rgba(143,211,154,.3)}
 .scr h1 .sub span{padding-left:.55em;animation:subFlick 6s infinite;display:inline-block}
 .scr h1 .sub i{display:block;width:clamp(18px,8vw,46px);height:1px;background:linear-gradient(90deg,transparent,rgba(185,196,180,.7))}
@@ -78,18 +84,19 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 .chars button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .go{border:0;border-radius:999px;padding:13px 36px;font-size:16px;font-weight:800;background:var(--accent);color:#0B1A0E;cursor:pointer}
 .go:focus-visible,.chars button:focus-visible,.hb:focus-visible,#act:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.how{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:12px;line-height:1.8;color:var(--sub);margin:0}
-.ver{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-family:system-ui,sans-serif;font-size:11px;color:var(--sub)}
+.how{font-family:var(--ui);font-size:12px;line-height:1.8;color:var(--sub);margin:0}
+.ver{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-family:var(--ui);font-size:11px;color:var(--sub)}
+@media (max-height:520px){.ver{position:static}}   /* 低い画面では説明の文と重なるので、いちばん下に流す */
 #prologue{cursor:pointer;background:#000}
 #prologue p{margin:0;font-size:clamp(16px,4.6vw,21px);line-height:2;opacity:0;transition:opacity 1.2s}
 #prologue p.on{opacity:1}
-#prologue .skip{font-family:system-ui,sans-serif;font-size:11px;color:var(--sub);position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#prologue .skip{font-family:var(--ui);font-size:11px;color:var(--sub);position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 
 /* 遊んでいる間 */
-#hud{position:fixed;inset:0;z-index:4;pointer-events:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+#hud{position:fixed;inset:0;z-index:4;pointer-events:none;font-family:var(--ui)}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--ink);opacity:.5}
 #dot.hot{background:var(--accent);opacity:1;transform:scale(1.6)}
-#room{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:22px;letter-spacing:.3em;opacity:0;white-space:nowrap;text-shadow:0 0 10px #000}
+#room{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-family:var(--ui);font-size:22px;letter-spacing:.3em;opacity:0;white-space:nowrap;text-shadow:0 0 10px #000}
 #room.show{animation:room 3.2s ease forwards}
 @keyframes room{0%{opacity:0}20%{opacity:.9}70%{opacity:.9}100%{opacity:0}}
 .bottom{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;
@@ -100,8 +107,8 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 #hint{font-size:11px;color:var(--sub);text-shadow:0 1px 3px #000}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid var(--line);pointer-events:none}
 #stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(230,228,218,.22)}
-#bAct{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:auto;width:84px;height:84px;border-radius:50%;border:2px solid var(--line);background:rgba(20,22,20,.62);color:var(--ink);font-size:13px;font-weight:700;line-height:1.3;padding:6px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
-#bSit{position:fixed;right:max(24px,calc(env(safe-area-inset-right,0px) + 10px));bottom:calc(186px + env(safe-area-inset-bottom,0px));pointer-events:auto;width:64px;height:64px;border-radius:50%;border:2px solid var(--line);background:rgba(20,22,20,.62);color:var(--ink);font-size:13px;font-weight:700;padding:4px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+#bAct{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:auto;width:84px;height:84px;border-radius:50%;border:2px solid var(--line);background:rgba(20,22,20,.62);color:var(--ink);font-size:13px;font-weight:700;line-height:1.3;padding:6px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;font-family:var(--ui)}
+#bSit{position:fixed;right:max(24px,calc(env(safe-area-inset-right,0px) + 10px));bottom:calc(186px + env(safe-area-inset-bottom,0px));pointer-events:auto;width:64px;height:64px;border-radius:50%;border:2px solid var(--line);background:rgba(20,22,20,.62);color:var(--ink);font-size:13px;font-weight:700;padding:4px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;font-family:var(--ui)}
 #bSit.on{background:rgba(143,211,154,.35);border-color:var(--accent)}
 #bAct.run,#bAct:active{background:rgba(143,211,154,.35);border-color:var(--accent)}
 .hb.new{border-color:var(--accent);box-shadow:0 0 8px var(--accent)}
@@ -109,7 +116,7 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
   padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
   -webkit-user-select:none;user-select:none;touch-action:pan-x pan-y}
 .mbox{width:100%;max-width:440px;max-height:100%;overflow:auto;background:#141412;border:1px solid var(--line);border-radius:14px;padding:16px 18px;
-  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}
+  font-family:var(--ui);display:flex;flex-direction:column;gap:10px}
 .mbox,.mbox *{touch-action:pan-y}
 .mbox h3{margin:4px 0 0;font-size:13px;letter-spacing:.2em;color:var(--sub);font-weight:700}
 .mbox ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -125,8 +132,8 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 #credits .roll{position:absolute;left:0;right:0;top:100%;display:flex;flex-direction:column;align-items:center;gap:0;padding:0 16px;will-change:transform}
 #credits .roll.run{animation:crRoll var(--dur,42s) linear forwards}
 @keyframes crRoll{to{transform:translateY(calc(-100% - 100vh))}}
-#credits .ct{font-size:clamp(34px,10vw,60px);letter-spacing:.18em;color:rgba(240,238,230,.82);margin:0 0 6px}
-#credits .cs{font-family:Georgia,"Hiragino Mincho ProN",serif;font-size:12px;letter-spacing:.5em;color:#9aa596;margin:0 0 26vh}
+#credits .ct{font-family:var(--ti);font-size:clamp(34px,10vw,60px);letter-spacing:.18em;color:rgba(240,238,230,.82);margin:0 0 6px}
+#credits .cs{font-family:var(--ti);font-size:12px;letter-spacing:.5em;color:#9aa596;margin:0 0 26vh}
 #credits .cr{margin:0 0 9vh;text-align:center}
 #credits .cr .r{font-size:12px;letter-spacing:.25em;color:var(--sub);margin-bottom:10px}
 #credits .cr .n{font-size:20px;letter-spacing:.08em;color:var(--ink);line-height:1.7}
@@ -135,15 +142,15 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 #credits .fin{margin:14vh 0 0;text-align:center}
 #credits .fin .s{font-size:12px;letter-spacing:.3em;color:var(--sub)}
 #credits .fin .b{font-size:22px;letter-spacing:.2em;color:#E9A55B;margin-top:10px}
-#credits .fin .t{font-family:Georgia,serif;font-style:italic;font-size:15px;color:#9aa596;margin-top:30vh;letter-spacing:.1em}
-#credits .skip{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));right:16px;font-size:11px;color:#555;font-family:system-ui,sans-serif}
+#credits .fin .t{font-family:var(--ti);font-size:15px;color:#9aa596;margin-top:30vh;letter-spacing:.1em}
+#credits .skip{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));right:16px;font-size:11px;color:#555;font-family:var(--ui)}
 .smute{align-self:flex-start;border:1px solid var(--line);background:#1d1d1a;color:var(--ink);border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer;margin-bottom:6px}
 .vrow{display:grid;grid-template-columns:1fr 36px 90px 30px 36px;align-items:center;gap:6px;padding:6px 0;font-size:14px}
 .vrow button{border:1px solid var(--line);background:#1d1d1a;color:var(--ink);border-radius:8px;height:34px;font-size:16px;cursor:pointer}
 .vrow i{height:8px;background:#2a2a26;border-radius:4px;overflow:hidden}.vrow b{display:block;height:100%;background:var(--accent)}
 .vrow em{font-style:normal;font-size:12px;color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
 .smute:focus-visible,.vrow button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.paper{background:#d9d0b6;color:#2a2418;border:0;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.paper{background:#d9d0b6;color:#2a2418;border:0;font-family:var(--ui)}
 .paper h3{color:#5a4c32;letter-spacing:.1em;font-size:15px}
 .paper p{margin:0;white-space:pre-wrap;font-size:16px;line-height:1.9}
 .paper .close{color:#2a2418;border-color:rgba(42,36,24,.4)}
@@ -159,7 +166,7 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 #kpPad button{border:1px solid var(--line);background:#1d1d1a;color:var(--ink);border-radius:10px;padding:14px 0;font-size:20px;cursor:pointer}
 #kpPad .ok{background:var(--accent);color:#0B1A0E;font-size:16px;font-weight:800;border:0}
 .endbox{align-items:center;text-align:center;gap:12px}
-.endbox h2{margin:0;font-size:28px;letter-spacing:.2em;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.endbox h2{margin:0;font-size:28px;letter-spacing:.2em;font-family:var(--ui)}
 .endbox p{margin:0;font-size:14px;color:var(--sub)}
 .endbox .time{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
 .endbox .best{color:var(--accent)}
@@ -168,13 +175,13 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .8s}
 #fade.on{opacity:1}
 #radio{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:calc(max(14px,env(safe-area-inset-right,0px)) + 100px);margin:0 auto;max-width:520px;bottom:calc(196px + env(safe-area-inset-bottom,0px));z-index:4;pointer-events:none;
-  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:14px;line-height:1.6;background:rgba(8,14,10,.72);border-left:3px solid #8fd39a;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .25s}
+  font-family:var(--ui);font-size:14px;line-height:1.6;background:rgba(8,14,10,.72);border-left:3px solid #8fd39a;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .25s}
 #radio.on{opacity:1}#radio.me{border-left-color:#e9a55b}
 #radio b{display:block;font-size:11px;color:#8fd39a;letter-spacing:.1em}#radio.me b{color:#e9a55b}
 #choice .mbox{gap:12px}#choice h3{font-size:15px;letter-spacing:.05em;color:var(--ink)}
 #choice button{border:1px solid var(--line);background:#20201c;color:var(--ink);border-radius:10px;padding:12px;font-size:14px;line-height:1.5;text-align:left;cursor:pointer}
 #choice #chB{border-color:#e9a55b}
-#endStory{white-space:pre-line;font-size:14px;line-height:1.9;margin:0;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+#endStory{white-space:pre-line;font-size:14px;line-height:1.9;margin:0;font-family:var(--ui)}
 #endEnds{font-size:12px;color:var(--sub);margin:0}
 #ends{font-size:11px;color:var(--sub);margin:-4px 0 0;text-align:center}
 #fade.flash{background:#fff;opacity:.85;transition:none}
@@ -189,16 +196,16 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 .equip button.on{border-color:var(--accent);background:rgba(143,211,154,.18);font-weight:700}
 .equip .ed{font-size:12px;color:var(--sub);line-height:1.5}
 .stat{margin:0;font-size:12px;color:var(--sub)}
-#saved{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:calc(42px + env(safe-area-inset-top,0px));z-index:5;font-family:system-ui,sans-serif;font-size:11px;color:var(--sub);opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 3px #000}
+#saved{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:calc(42px + env(safe-area-inset-top,0px));z-index:5;font-family:var(--ui);font-size:11px;color:var(--sub);opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 3px #000}
 #saved.on{opacity:1}
 .starts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #bCont:not([hidden])+#bStart{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.movebox{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:12px;color:var(--sub);max-width:360px;width:100%;--cg-accent:#8FD39A}
+.movebox{font-family:var(--ui);font-size:12px;color:var(--sub);max-width:360px;width:100%;--cg-accent:#8FD39A}
 .movebox summary{cursor:pointer;text-align:center}
 .movebox #move{color:var(--ink)}
 /* チュートリアル（飲み会の部屋。js/tutorial.js） */
 #tut{position:fixed;left:50%;transform:translateX(-50%);top:calc(40px + env(safe-area-inset-top,0px));width:min(calc(100vw - 24px),560px);z-index:6;pointer-events:none;
-  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;display:flex;flex-direction:column;gap:6px}
+  font-family:var(--ui);display:flex;flex-direction:column;gap:6px}
 #tut .tcard{background:rgba(10,14,11,.78);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:6px 10px 7px}
 #tut .th{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--accent);letter-spacing:.06em}
 #tutSkip{pointer-events:auto;border:1px solid var(--line);background:rgba(20,22,20,.8);color:var(--ink);border-radius:999px;padding:3px 12px;font-size:12px;cursor:pointer;touch-action:pan-x pan-y}
