@@ -102,6 +102,7 @@
       if (!a.big && !a.cliff) { const f = C.cliffAt(this.s); if (f && this.s >= f.s) { a.cliff = f; this.emit('cliff', { h: f.h }); } else if (C.big && this.s >= C.big.s && this.s < C.big.s + 12) { a.big = true; this.emit('bigair'); } }   // 飛び立った所ではなく、ふちを越えた所で決める
       if (!a.real && a.t > .28 && a.top > .7) { a.real = true; this.emit('realair', { big: a.big, edge: a.edge, toe: a.toe }); }
       if (a.lip && a.t < T.lipT) this.straight(dt);
+      if (a.keep && Math.sign(I.x) !== a.keep) a.keep = 0;
       const ttl = this.ttl(), acc = (w, t, m) => w + clamp(t - w, -m * dt, m * dt);
       // ジャスト（ふちを越えたすぐ後に、はなしたとき）・大技の合図
       if (a.late) { if (a.t > T.justW + .01) { a.late = false; this.emit('miss', { k: 'late' }); } else if (!I.jump) { a.late = false; this.just(); } }
@@ -111,6 +112,7 @@
       let g = null; if (a.wait > 0) a.wait -= dt; else if (I.gid) g = HR.GRABS.find(q => q.id === I.gid); else if (I.grab || I.jump) { const d = I.grab || [0, 0], X = Math.abs(d[0]) < .38 ? 0 : Math.sign(d[0]), Y = Math.abs(d[1]) < .38 ? 0 : Math.sign(d[1]); g = HR.GRABS.find(q => q.dir[0] === X && q.dir[1] === Y); }
       if (I.soft && g === HR.GRABS[0] && !a.cur) { a.soft = (a.soft || 0) + dt; if (a.soft < .14) g = null; } else a.soft = 0;   // 押しただけのときは少し待つ（指を横へずらす途中で、先にインディをつかんで持ちかえないように）
       if (g && a.t > .1) { if (a.cur !== g) { a.cur = g; if (!(g.id in a.grabs)) { a.grabs[g.id] = 0; a.order.push(g); this.emit('grab', { g }); } } a.grabs[g.id] += dt; a.gt = 0; } else { if (a.cur) a.rel = a.t; a.cur = null; }
+      if (a.keep && ttl < T.railEnd) I = Object.assign({}, I, { x: 0 });   // レールの上から入れっぱなしのときは、着地の前に板をそろえる
       // 回る。入力をはなすと、いちばん近い「まっすぐ」へ自分でそろう
       const way = a.edge && Math.abs(I.x) > .3 ? (Math.sign(I.x) === Math.sign(a.edge) ? 1 + T.edgeEasy * Math.abs(a.edge) : 1 - T.edgeHard * Math.abs(a.edge)) : 1, sp = T.spin * ch.spin * zone * (a.cur ? 1.08 : 1) * way, fl = T.flip * ch.flip * zone * (a.cur ? 1.08 : 1);
       if (Math.abs(I.x) > .3) this.wy = acc(this.wy, -I.x * sp, T.spinAcc * way); else { const e = this.nearest(this.yaw + this.wy * .16, PI) - this.yaw, k = ttl < .5 ? 13 : 9; this.wy = acc(this.wy, clamp(e * k, -sp, sp), 60); }
@@ -185,18 +187,32 @@
       if (this.railCd > 0) return; const p = this.p, s = this.s;
       for (const r of C.rails) { if (s < r.s0 - .8 || s > r.s1 - 2) continue; const t = clamp((s - r.s0) / (r.s1 - r.s0), 0, 1), x = HR.lerp(r.a[0], r.b[0], t), y = HR.lerp(r.a[1], r.b[1], t); if (Math.abs(p[0] - x) > (r.k === 'box' ? 1.3 : 1.05) || p[1] < y - .45 || p[1] > y + .4 || (this.mode === 'air' && this.v[1] > 3)) continue;
         this.endGround(); const a = this.air; if (a && a.real) { if (Math.abs(this.flip - this.nearest(this.flip, 2 * PI)) * D > 60) return this.crash('棒に当たった'); this.settle(a, 'ok', 0); }
-        const sp = Math.max(9, this.speed * .99); this.rail = { r, d: t * r.len, sp, kinds: [], cur: null, len: 0, base: this.nearest(this.yaw, PI), side: 0 }; this.mode = 'rail'; this.air = null; this.flip = 0; this.wf = 0; this.charge = 0; this.emit('rail', { k: r.k }); const off = Math.abs(this.yaw - this.nearest(this.yaw, PI)); if (off > .75) this.rail.side = Math.sign(this.yaw - this.rail.base) || 1; return; }
+        const sp = Math.max(9, this.speed * .99); this.rail = { r, d: t * r.len, sp, kinds: [], cur: null, len: 0, base: this.nearest(this.yaw, PI), side: 0, x: 0, xt: 0, tw: null }; this.mode = 'rail'; this.air = null; this.flip = 0; this.wf = 0; this.charge = 0; this.emit('rail', { k: r.k }); const off = Math.abs(this.yaw - this.nearest(this.yaw, PI)); if (off > .75) this.rail.side = Math.sign(this.yaw - this.rail.base) || 1; return; }
     }
     slide(dt, I) {
       const q = this.rail, r = q.r; q.sp += (-r.d[1] * T.g - .5) * dt; q.d += q.sp * dt; q.len += q.sp * dt; if (I.jump) this.charge = Math.min(1, this.charge + dt / T.charge);
-      if (Math.abs(I.x) > .4) q.side = -Math.sign(I.x); else if (Math.abs(I.y) > .5) q.side = 0;
-      const k = q.side ? ((q.side > 0) === !this.ch.goofy ? 'board' : 'lip') : I.y < -.5 ? 'nose' : I.y > .5 ? 'tail' : '5050'; q.hold = q.cand === k ? (q.hold || 0) + dt : 0; q.cand = k; if ((q.hold > .1 || !q.cur) && q.cur !== k) { q.cur = k; if (!q.kinds.includes(k)) { q.kinds.push(k); this.emit('railkind', { k }); } }
-      const ty = q.base + q.side * PI / 2; this.yaw += (ty - this.yaw) * Math.min(1, dt * 14); this.lean = 0; this.tuck += (.45 - this.tuck) * Math.min(1, dt * 8);
+      const X = Math.abs(I.x) > .4 ? Math.sign(I.x) : 0; q.xt = X && X === q.x ? q.xt + dt : 0; q.x = X; if (!X) q.fresh = false; if (!q.tw) { if (X) q.side = -X; else if (Math.abs(I.y) > .5) q.side = 0; }
+      if (q.tw && q.tw.d !== -X) this.endRailSpin(); else if (!q.tw && q.xt > T.railHold) this.railSpin(-X);
+      const k = q.tw ? 'spin' : q.side ? ((q.side > 0) === !this.ch.goofy ? 'board' : 'lip') : I.y < -.5 ? 'nose' : I.y > .5 ? 'tail' : '5050'; q.hold = q.cand === k ? (q.hold || 0) + dt : 0; q.cand = k; if ((q.hold > .1 || !q.cur) && q.cur !== k) { q.cur = k; if (k !== 'spin' && !q.kinds.includes(k)) { q.kinds.push(k); q.fresh = !!X && !!q.side; this.emit('railkind', { k }); } }
+      if (q.tw) { const w = T.railSpin * this.ch.spin * this.press * (this.zoneT > 0 ? T.zoneSpin : 1), g = q.tw; g.w = Math.min(w, g.w + 30 * dt); this.wy = g.d * g.w; this.yaw += this.wy * dt; const h = this.railHalf(); if (h > g.h) { g.h = h; this.emit('railspin', { h }); } }
+      else { const ty = q.base + q.side * PI / 2; this.wy = 0; this.yaw += (ty - this.yaw) * Math.min(1, dt * 14); } this.lean = 0; this.tuck += (.45 - this.tuck) * Math.min(1, dt * 8);
       for (let i = 0; i < 3; i++) { this.p[i] = r.a[i] + r.d[i] * q.d; this.v[i] = r.d[i] * q.sp; } this.n = [0, 1, 0]; this.head = Math.atan2(r.d[0], -r.d[2]);
       const popped = this.held && !I.jump && this.charge > 0; if (q.d >= r.len || popped) {
-        const names = q.kinds.filter(x => x !== '5050' || q.kinds.length === 1), m = Math.max(...q.kinds.map(x => HR.RAILS[x][1])) + (q.kinds.length - 1) * .35; const pt = q.len * HR.RAIL_PT * m; this.sum.rail += pt; if (q.len > 3) this.award(names.map(x => HR.RAILS[x][0]).join('→'), pt, 'ok'); this.emit('railoff');
-        const c = this.charge; this.railCd = .5; if (popped) { this.v[1] += (T.pop + T.popMax * c) * this.ch.pop; this.emit('pop', { k: c }); } else { this.v[1] += 1.6 + (I.jump ? c * 2.4 : 0); } this.charge = 0; const y0 = q.base; this.takeoff(I, 0); this.air.y0 = y0; this.air.sw = Math.cos(y0) < 0;
+        const wy = q.tw ? this.wy : 0; if (q.tw) this.endRailSpin(true); if (!q.kinds.length) q.kinds.push(q.side ? 'board' : '5050');
+        const names = q.kinds.filter(x => x !== '5050' || q.kinds.length === 1), m = Math.max(...q.kinds.map(x => HR.railTrick(x)[1])) + (q.kinds.length - 1) * .35; const pt = q.len * HR.RAIL_PT * m; this.sum.rail += pt; if (q.len > 3) this.award(names.map(x => HR.railTrick(x)[0]).join('→'), pt, 'ok'); this.emit('railoff');
+        const c = this.charge; this.railCd = .5; if (popped) { this.v[1] += (T.pop + T.popMax * c) * this.ch.pop; this.emit('pop', { k: c }); } else { this.v[1] += 1.6 + (I.jump ? c * 2.4 : 0); } this.charge = 0; const y0 = q.base; this.takeoff(I, 0); this.air.y0 = y0; this.air.sw = Math.cos(y0) < 0; this.wy = wy; if (!popped) this.air.keep = X;   // 回したまま降りると、空中でもそのまま回る
       }
+    }
+    /** レールの上で回す：左右を入れ続けると、ボードスライドからそのまま回りはじめる。はなすと、近い向き（まっすぐか横）で止まる */
+    railSpin(d) {
+      const q = this.rail; q.tw = { d, h: 0, w: 2 }; q.cur = q.cand = 'spin'; q.side = 0; if (q.fresh && /^(board|lip)$/.test(q.kinds[q.kinds.length - 1])) q.kinds.pop();   // 回すために通っただけの横向きは、技に数えない
+      this.emit('railkind', { k: 'spin' });
+    }
+    /** いま何回 180 度をこえたか（あと 20 度までは、こえたとみなす） */
+    railHalf() { return Math.max(0, Math.floor((Math.abs(this.yaw - this.rail.base) + .35) / PI)); }
+    endRailSpin(out) {
+      const q = this.rail, g = q.tw, to = this.nearest(this.yaw + (out ? 0 : this.wy * .1), PI / 2), n = out ? this.railHalf() : Math.floor((Math.abs(to - q.base) + .01) / PI); q.tw = null; q.xt = 0;
+      if (n) { const id = `spin:${n}:${q.r.k}`; if (!q.kinds.includes(id)) q.kinds.push(id); } q.base += g.d * n * PI; q.side = !out && Math.abs(to - q.base) > .1 ? g.d : 0; q.cur = null; q.cand = null; q.hold = 0; q.fresh = false;
     }
     // ---------- ぶつかる ----------
     hitTest() {
