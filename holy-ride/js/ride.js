@@ -10,6 +10,7 @@
       this.score = 0; this.combo = 0; this.mult = 1; this.comboT = 0; this.gauge = 0; this.zoneT = 0; this.used = {}; this.best = null; this.maxAir = 0; this.maxV = 0; this.crashes = 0; this.perfects = 0; this.tricks = []; this.trail = []; this.maxCombo = 0; this.dist = 0;
       this.boost = 1; this.boosting = false; this.sum = { spin: 0, height: 0, perf: 0, grab: 0, rail: 0 }; this.air = null; this.rail = null; this.railCd = 0; this.gt = null; this.rt = null; this.cue = null; this.safeT = 0; this.bigs = 0; this.edge = 0; this.gtLock = false; this.heldTj = false; this.chain = new Set(); this.sum.ground = 0; this.done = false; this.seen = new Set();
       this.easy = false;   // 初心者モード（easy.js）
+      this.nobig = false; this.kiN = 0;   // 大技なし（JUST のあとのスローと合図を出さない）。kiN：前に炎へ入ったときのコンボ
       this.ki = C.L === Infinity ? 1 : null; this.fire = 0; this.fires = 0; this.out = false; this.vio = false;   // 闘気（フリーライドだけ）。ki＝暖ののこり、fire＝炎ののこり秒
     }
     get s() { return -this.p[2]; } get u() { return this.p[0] - C.cx(this.s); } get speed() { return Math.hypot(...this.v); }
@@ -23,7 +24,7 @@
       const hold = this.cue || this.air && (this.air.ch || this.air.bm); if (this.zoneT > 0 && !(hold && this.zoneT < .1)) { this.zoneT -= dt; if (this.zoneT <= 0) this.emit('zoneoff'); }
       this.boosting = this.mode === 'ground' && (I.y < -.4 || I.boost) && this.boost > (this.boosting ? 0 : .12); this.boost = clamp(this.boost + (this.boosting ? -dt / T.boostT : dt / T.boostRe), 0, 1);
       if (this.mode === 'ground') this.ground(dt, I); else if (this.mode === 'air') this.fly(dt, I); else if (this.mode === 'rail') this.slide(dt, I); else this.tumble(dt);
-      if (this.ki !== null) this.spirit(dt); if (this.done) return;
+      if (this.ki !== null) { this.spirit(dt); this.comboFire(); } if (this.done) return;
       if (this.ki === null) { if (!this.combo) { if (this.vio) { this.vio = false; this.emit('viooff'); } } else if (!this.vio && this.combo >= T.vio) { this.vio = true; this.emit('vio'); } }
       this.held = I.jump; this.heldTj = !!I.tj; this.near(); this.maxV = Math.max(this.maxV, this.speed);
       if (this.mode === 'ground' && this.combo) { if (!this.rt && (!this.gt || this.gt.t > 3)) this.comboT -= dt; if (this.comboT <= 0) { this.emit('comboend', { n: this.combo }); this.combo = 0; this.mult = 1; this.chain.clear(); } }
@@ -37,6 +38,10 @@
       if (this.zoneT <= 0 && this.t > 2) { const b = this.ki; this.ki = Math.max(0, b - dt / T.kiT0 * (1 + this.s / T.kiFar + (this.s / T.kiFar) ** 2)); if (b >= T.kiLow && this.ki < T.kiLow) this.emit('kilow'); }
       if (this.ki <= 0 && this.mode === 'ground') { this.endGround(); if (this.ki > 0) return; this.yaw = this.nearest(this.yaw, PI); this.charge = 0; this.boosting = false; this.cue = null; this.zoneT = 0; this.out = this.done = true; this.emit('kiout'); }
     }
+    /** 大技なしのフリーライドは、コンボが T.vio つづくごとに炎に入る（のびる） */
+    comboFire() { if (this.combo < this.kiN) this.kiN = 0; if (this.nobig && this.combo >= this.kiN + T.vio) { this.kiN = this.combo; this.ignite(); } }
+    /** 滑っている途中で切りかえる（一時停止から）。出ている合図は消す */
+    setNobig(on) { this.nobig = on; this.kiN = on ? this.combo : 0; if (on && this.air && this.air.ch) { this.air.ch = null; this.cue = null; } }
     ignite() { const re = this.fire > 0; this.ki = 1; this.fire = T.fire; if (!re) this.fires++; this.emit('fire', { re }); }
     glide(dt) { const k = Math.exp(-dt * 1.5); this.v[0] *= k; this.v[2] *= k; this.p[0] += this.v[0] * dt; this.p[2] += this.v[2] * dt; this.p[1] = C.H(this.p[0], this.p[2]); C.normal(this.p[0], this.p[2], this.n); this.tuck *= k; this.lean *= k; }
     ground(dt, I) {
@@ -75,7 +80,7 @@
       if (lip) this.emit('nice'); this.p[1] += .03; this.emit('pop', { k: this.charge }); this.charge = 0; this.takeoff({}, 0); this.cue = null; if (just) this.just();
     }
     /** ジャストで踏み切った：高く上がり、大技のチャンスが来る */
-    just() { const a = this.air; a.just = true; this.cue = null; this.v[1] += T.justUp; for (let i = 0; i < 12 && this.ttl() < T.justAir; i++) this.v[1] += .4; a.ch = { t: T.bigT }; this.emit('just'); }
+    just() { const a = this.air; a.just = true; this.cue = null; this.v[1] += T.justUp; for (let i = 0; i < 12 && this.ttl() < T.justAir; i++) this.v[1] += .4; if (!this.nobig) a.ch = { t: T.bigT }; this.emit('just'); }
     /** 大技：残りの滞空に入る分だけ、自分で回って着地の向きにそろう */
     bigTrick() {
       const a = this.air; this.v[1] += T.bigUp; const t = this.ttlF(), nf = t < 1.3 ? 1 : t < 1.9 ? 2 : t < 2.6 ? 3 : 4, half = t > 3 ? 12 : [0, 4, 6, 8, 10][nf], dy = this.yaw - a.y0, d = Math.abs(dy) > .4 ? Math.sign(dy) : Math.abs(this.wy) > .5 ? Math.sign(this.wy) : a.edge ? -Math.sign(a.edge) : 1, fd = Math.abs(this.flip) > .4 ? Math.sign(this.flip) : 1;
