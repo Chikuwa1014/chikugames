@@ -1,7 +1,7 @@
 /* タイムアタック：残した操作だけで、同じ走り（ゴール・区間の時間・転び）になること。アルペンボードの加速が、カービングで貯まること。
    使い方：node holy-ride/dev/ta.cjs */
 const path = require('path'); ['data', 'i18n', 'course', 'gear', 'ride', 'ta', 'easy', 'ai'].forEach(f => { try { require(path.join(__dirname, '../js', f + '.js')); } catch (e) { if (f !== 'i18n') throw e; } }); const HR = globalThis.HR, C = HR.course, TA = HR.ta; let ng = 0; const ok = (c, m) => { if (!c) { ng++; console.log('NG', m); } }, rows = [];
-function go(r, next) { const sp = []; let q0 = 0; while (!r.done && r.t < 300) { r.step(1 / 60, next(r)); r.ev.length = 0; if (r.done) break; const q = C.sect(r.s); if (q !== q0) { q0 = q; sp.push(r.t); } } sp.push(r.t); return sp; }
+function go(r, next) { const sp = []; let q0 = 0; while (!r.done && r.t < 300) { r.step(1 / 60, next(r)); r.ev.length = 0; if (r.done) break; const q = C.sect(r.s); if (q > q0) { q0 = q; sp.push(r.t); } } sp.push(r.t); return sp; }
 for (const c of ['dawn', 'kemono', 'kaze', 'gake', 'hida', 'hyoga']) for (const [ch, b, easy] of [['gatasu', 'b00', 0], ['chinko', 'b00', 1], ['gatasu', 'b15', 0], ['chinko', 'b15', 0]]) {
   C.load(c, TA.SEED); const mk = () => { const r = new HR.Ride(ch, b); r.easy = !!easy; r.nobig = true; return r; }, r = mk(), pi = new HR.Pilot(1, 3), run = new TA.Run(); let n = 0;
   const A = go(r, r => { const I = Object.assign({}, pi.input(r)); n++; I.x = (I.x || 0) * .93 + .05 * Math.sin(n * .7); if (n % 400 > 380 && r.mode === 'ground') I.gt = [0, 1]; return run.read(I); }), s = run.end();
