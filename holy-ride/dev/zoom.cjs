@@ -1,0 +1,12 @@
+/* 画面の拡大：ふだんは指で広がらないこと。拡大されてしまったら、等倍へ戻す処理が動き、指でも縮められること。
+   iPhone の Safari そのものは試せないので、拡大の値をまねる。使い方：NODE_PATH=$(npm root -g) node dev/zoom.cjs */
+const { serve, launch } = require('./shot.cjs'); (async () => {
+  const s = await serve(), b = await launch(), p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); let ng = 0; const ok = (n, v) => { if (!v) ng++; console.log(v ? 'OK' : 'NG', n); }; p.on('pageerror', e => ok('エラー ' + e.message, false));
+  await p.goto(`http://localhost:${s.address().port}/holy-ride/?manual&nointro&shot&mobile`); await p.waitForFunction('window.ready', null, { timeout: 90000, polling: 200 });
+  await p.evaluate(() => { window.Z = 1; Object.defineProperty(visualViewport, 'scale', { get: () => window.Z }); window.ML = []; new MutationObserver(() => ML.push(document.querySelector('meta[name=viewport]').content)).observe(document.querySelector('meta[name=viewport]'), { attributes: true });
+    window.pinch = () => { const t = document.getElementById('title'), T = i => new Touch({ identifier: i, target: t, clientX: 100 + i * 50, clientY: 300 }), e = new TouchEvent('touchmove', { touches: [T(0), T(1)], cancelable: true, bubbles: true }); t.dispatchEvent(e); return e.defaultPrevented; }; window.zoom = z => { Z = z; visualViewport.dispatchEvent(new Event('resize')); }; });
+  ok('ふだんは 2 本指で広がらない', await p.evaluate(() => pinch())); await p.evaluate(() => zoom(2)); ok('拡大されたら、指で縮められる', !await p.evaluate(() => pinch())); ok('拡大中は touch-action を外す', await p.evaluate(() => getComputedStyle(document.body).touchAction === 'auto'));
+  await p.waitForTimeout(300); ok('等倍へ戻す処理が動き、元の指定に戻る', await p.evaluate(() => ML.length >= 2 && !/minimum/.test(document.querySelector('meta[name=viewport]').content)));
+  await p.evaluate(() => zoom(1)); ok('等倍になったら、また止める', await p.evaluate(() => pinch() && !document.documentElement.classList.contains('zm')));
+  await p.evaluate(() => { HR.game.start(true); for (let i = 0; i < 30; i++) HR.game.tick(1 / 60); zoom(2); }); for (let i = 0; i < 10 && await p.evaluate(() => document.getElementById('pause').hidden); i++) await p.waitForTimeout(600); ok('滑走中に拡大が戻らなければ、一時停止する', await p.evaluate(() => !document.getElementById('pause').hidden)); await p.evaluate(() => { zoom(1); zoom(2); }); await p.waitForTimeout(1500); ok('一時停止中のズームでは、滑り出さない', await p.evaluate(() => !document.getElementById('pause').hidden));
+  await b.close(); s.close(); process.exit(ng ? 1 : 0); })();
