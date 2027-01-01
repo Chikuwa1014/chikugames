@@ -11,5 +11,5 @@ function run(course, ch, mode, easy) {   // mode：carve＝左右に深く倒し
   }
   const q = r.result(); rows.push({ コース: course, 人: ch, 滑り方: mode + (easy ? '・初心者' : ''), 秒: +r.t.toFixed(0), 最高: +top.toFixed(1), 曲がり中の最高: +tc.toFixed(1), 倒していた割合: +(deep / ground).toFixed(2), '98%まで秒': first && +first.toFixed(0), 滞空: +r.maxAir.toFixed(1), 転び: r.crashes, はみ出し: +far.toFixed(0), 点: q.total }); if (V) console.log(course, ch, mode, log.join('\n  ')); return { top, tc, done: r.done || C.L === Infinity };
 }
-for (const c of ['dawn', 'kemono', 'gake', 'free']) for (const ch of ['gatasu', 'chinko']) for (const m of ['carve', 'pilot']) { const q = run(c, ch, m); if (q.top > MAX + .1 || !q.done || m === 'carve' && c !== 'kemono' && q.tc < MAX * .98) { ng++; console.log('NG', c, ch, m, q); } }
+for (const c of ['dawn', 'kemono', 'kaze', 'gake', 'hida', 'hyoga', 'free']) for (const ch of ['gatasu', 'chinko']) for (const m of ['carve', 'pilot']) { const q = run(c, ch, m); if (q.top > MAX + .1 || !q.done || m === 'carve' && c !== 'kemono' && q.tc < MAX * .98) { ng++; console.log('NG', c, ch, m, q); } }
 run('dawn', 'gatasu', 'pilot', true); console.table(rows); console.log(ng ? 'NG ' + ng : 'OK'); process.exit(ng ? 1 : 0);

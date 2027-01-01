@@ -1,0 +1,4 @@
+/* 題名の地図の値（js/map.js の MAP）を、実際のコースから作り直す。使い方：node holy-ride/dev/map.cjs */
+const p=require('path').join(__dirname,'../js/');['data','course'].forEach(f=>require(p+f+'.js'));const fs=require('fs'),HR=globalThis.HR,C=HR.course,o=[];
+for(const id of Object.keys(HR.COURSES).filter(k=>HR.COURSES[k].lv&&HR.COURSES[k].L)){C.load(id,5);const x=[];for(let s=0;s<=3420;s+=30)x.push(Math.round(C.cx(s))||0);o.push(`    ${id}: { drop: ${Math.round(-C.base(3420))}, kick: ${C.feat.filter(f=>f.t==='kick'&&!f.small&&!f.big).length}, cliff: [${C.feat.filter(f=>f.cliff).map(f=>`[${f.s},${f.h}]`)}], x: [${x}] }`)}
+let t=fs.readFileSync(p+'map.js','utf8');const a=t.indexOf('const MAP = LOOK.MAP = {'),b=t.indexOf('  };',a);t=t.slice(0,a)+'const MAP = LOOK.MAP = {\n'+o.join(',\n')+'\n'+t.slice(b);fs.writeFileSync(p+'map.js',t);
