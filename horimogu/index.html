@@ -175,6 +175,8 @@ body.touch .keys{display:none}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
 #loading .mbox{font-weight:900}
 </style>
+<!-- 英語版モード：画面の日本語を辞書（en.js）で英語に置きかえる -->
+<script src="../common/v1/i18n.js"></script><script src="../common/v1/en.js"></script><script src="./en.js"></script>
 </head>
 <body>
 
@@ -237,6 +239,7 @@ body.touch .keys{display:none}
   <div class="card how" id="hist" hidden>
     <h2>更新履歴</h2>
     <ul>
+      <li><b>1.2.0</b>（2027-01-01）英語版モードを追加。「English」のボタンで、日本語と英語を切りかえられる。</li>
       <li><b>1.1.4</b>（2026-10-29）一時停止の画面（見回す速さのスライダーのあたり）で、ピンチすると画面が拡大・縮小されることがあったのを直した。</li>
       <li><b>1.1.3</b>（2026-10-28）攻撃の当たり判定を見た目の形（縦長の円柱）に合わせ、頭のほうや体の角にも当たるようにした。スマホで画面がピンチやダブルタップ・文字の長押しで拡大されないようにした。</li>
       <li><b>1.1.2</b>（2026-10-28）ひとりプレイと、みんなでの部屋を作った人のおたまレーザーが、敵に当たらない（ほかの人にも見えない）のを直した。</li>

@@ -23,7 +23,9 @@ let shareFile = null, shareFor = null;
 function wrapText(g, t, w, max) {
     const L = [];
     let s = '';
-    for (const ch of t) {
+    t = CG.T(t);
+    /* 英語は単語ごと、日本語は 1 字ずつ折り返す */
+    for (const ch of CG.L(t, t.match(/\S+\s*/g) || [])) {
         if (g.measureText(s + ch).width > w) {
             L.push(s);
             s = ch;

@@ -23,7 +23,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 
 /* ---------- タイトル ---------- */
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; overflow-y: auto; touch-action: pan-y; background: linear-gradient(#5F7F74, #3D5A50 55%, #2B3F38); color: #FFF8EA; padding: 14px 18px 28px; }
-#title .back { align-self: flex-start; color: #FFE7C2; text-decoration: none; font-size: 13px; opacity: .9; }
+#title .back { align-self: flex-start; color: #FFE7C2; font-size: 13px; opacity: .9; }
+  #title .back a { color: inherit; text-decoration: none; }
 #title h1 { margin: 16px 0 2px; font-size: 30px; font-weight: 800; letter-spacing: .02em; text-shadow: 0 3px 0 #1E2C27; text-align: center; line-height: 1.15; }
 #title h1 small { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-bottom: 4px; letter-spacing: .1em; }
 #titleCv { width: 220px; height: 160px; image-rendering: pixelated; margin: 6px 0; }
@@ -172,12 +173,14 @@ table.kb .ok { color: var(--run); font-weight: 800; } table.kb .ng { color: var(
 body.mopen #toastBox { top: 12px; bottom: auto; }
 @keyframes tin { from { opacity: 0; transform: translateY(-6px); } }
 </style>
+<!-- 英語版モード：画面の日本語を辞書（en.js）で英語に置きかえる -->
+<script src="../common/v1/i18n.js"></script><script src="../common/v1/en.js"></script><script src="./en.js"></script>
 </head>
 <body>
 
 <!-- タイトル -->
 <section id="title">
-  <a class="back" href="../">← ちくわゲームズ</a>
+  <div class="back"><a href="../">← ちくわゲームズ</a><button type="button" class="cg-lang"></button></div>
   <h1><small>ちくわいんだすとりーず</small>うごかせ！<br>ちくわくん</h1>
   <canvas id="titleCv" width="110" height="80"></canvas>
   <div class="story">

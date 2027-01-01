@@ -17,7 +17,7 @@ const ACH_KEY = 'shop-sim-achv';
 const YEAR = MD * 12;
 
 /** 金額を「1億」「1000億」「1兆」の形にする */
-const achYen = v => v >= 1e12 ? (v / 1e12) + '兆' : v >= 1e8 ? (v / 1e8) + '億' : (v / 1e4) + '万';
+const achYen = v => CG.i18n.lang === 'en' ? '¥' + (v >= 1e12 ? v / 1e12 + 'T' : v >= 1e9 ? v / 1e9 + 'B' : v / 1e6 + 'M') : v >= 1e12 ? (v / 1e12) + '兆' : v >= 1e8 ? (v / 1e8) + '億' : (v / 1e4) + '万';
 
 /** 期間（日数）を「6ヶ月」「10年」の形にする */
 const achTerm = d => d % YEAR === 0 ? (d / YEAR) + '年' : (d / MD) + 'ヶ月';
@@ -35,7 +35,7 @@ const ACH_GROUPS = [
 ];
 
 /** すべての実績（並び順どおり） */
-const ACHS = ACH_GROUPS.flatMap(G => G.ns.map(n => ({ id: G.id(n), G, n, name: G.name(n) })));
+const ACHS = ACH_GROUPS.flatMap(G => G.ns.map(n => ({ id: G.id(n), G, n, get name() { return G.name(n); } })));
 
 /** 解除済み */
 let achGot = CG.ls.getJSON(ACH_KEY, {});

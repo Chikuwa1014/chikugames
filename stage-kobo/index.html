@@ -176,6 +176,8 @@ body.shared #collect,body.shared #bgPanel{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<!-- 英語版モード：画面の日本語を辞書（en.js）で英語に置きかえる -->
+<script src="../common/v1/i18n.js"></script><script src="../common/v1/en.js"></script><script src="./en.js"></script>
 </head>
 <body>
 <div class="app">
@@ -185,6 +187,7 @@ body.shared #collect,body.shared #bgPanel{display:none}
       <p id="tagline">ちくわくんが走る「おでん横丁」のステージを作って、その場で遊べます。</p>
     </div>
     <div class="hdr-r">
+      <button type="button" class="cg-lang"></button>
       <div class="wallet" id="wallet" title="持っているちくわ">
         <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#C9772E"/><circle cx="16" cy="16" r="12" fill="#E9A55B"/><path d="M8 11.5c2-.6 3.4-.3 4.6.6M19.5 22c1.6.4 3 .2 4.3-.7" stroke="#B5651F" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="16" cy="16" r="6.2" fill="#FFF6EA"/></svg>
         <span>ちくわ</span><b id="chikuwa">0</b><span>本</span>
@@ -331,6 +334,7 @@ body.shared #collect,body.shared #bgPanel{display:none}
   <footer class="changelog">
     <h2>更新履歴</h2>
     <ul>
+      <li><b>v1.6.0</b>（2027-01-01）英語版モードを追加。「English」のボタンで、日本語と英語を切りかえられる。</li>
       <li><b>v1.5.5</b>（2026-10-27）セーブの引っ越し（コード・ファイルで保存と読み込み）を追加。新しいアドレスや別の端末へ、続きを持っていけるように</li>
     </ul>
     <details>
@@ -382,7 +386,7 @@ body.shared #collect,body.shared #bgPanel{display:none}
 (() => {
 const T = 24, W = 40, H = 15, VW = 20, K = 2;
 const STORE = 'stage-kobo-v1';
-const VERSION = '1.5.5';
+const VERSION = '1.6.0';
 const BASE_URL = location.origin + location.pathname;
 const DEF = { gravity: 0.45, jump: 8.6, speed: 2.8, enemy: 0.9, lives: 3 };
 /* 調整用の数値（報酬・動き）。パーツの解放に必要なちくわは UNLOCKS の cost、スタンプの条件は STAMPS の goal。
@@ -459,7 +463,7 @@ function normalize(rows) {
   }
   return out;
 }
-function sampleDoc() { return { title: 'はじめてのステージ', bg: 'day', settings: { ...DEF }, map: normalize(SAMPLE) }; }
+function sampleDoc() { return { title: CG.T('はじめてのステージ'), bg: 'day', settings: { ...DEF }, map: normalize(SAMPLE) }; }
 function fromData(d) {
   if (!d || !Array.isArray(d.map)) throw new Error('map がありません');
   const s = { ...DEF };

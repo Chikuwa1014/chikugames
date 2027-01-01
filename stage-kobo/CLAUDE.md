@@ -82,3 +82,8 @@ python3 stage-kobo/dev/screenshot.py stage-kobo/index.html out.png "<localStorag
 ## 8. 残りのタスク
 
 `claude/未実装タスク.md` を参照。いまは予定のタスクなし（v1.5.0 で予定していたパーツはすべて実装済み）。
+
+## 付録：英語版モード（2027-01-01、1.6.0）
+
+- 画面の文は日本語のまま書き、`en.js`（このゲームの辞書）で英語に置きかえる。仕組みは共通部品 `common/v1/i18n.js`（使い方はファイルの先頭）。
+- **文を足したり直したりしたら、`en.js` にも英語を足す。** `?lang=en&i18n=miss` で開いて遊び、コンソールで `[...CG.i18n.missing]` を見ると、訳の無い文が分かる。

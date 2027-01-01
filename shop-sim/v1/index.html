@@ -1188,9 +1188,11 @@ button.achr {
   font-size:10px;
 }
 </style>
+<!-- 英語版モード（2027-01-01）：画面の日本語を辞書で英語に置きかえる -->
+<script src="../../common/v1/i18n.js"></script><script src="../../common/v1/en.js"></script><script src="../en.js"></script>
 </head>
 <body>
-<div id="dfc" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px;overflow:auto"><div style="max-width:560px;margin:0 auto"><h2>難易度を選んでください</h2><button class="big" data-a="diff" data-v="easy" style="text-align:left">イージー<div class="meta" style="color:inherit">病気なし・月収不要。資金に余裕あり、イベントも少なめ。融資・粗利率の調整はできません。</div></button><button class="big" data-a="diff" data-v="normal" style="text-align:left">ノーマル<div class="meta" style="color:inherit">病気あり・自分の月収あり。やや優しめ。融資・粗利率の調整はできません。</div></button><button class="big" data-a="diff" data-v="hard" style="text-align:left">ハード<div class="meta" style="color:inherit">全機能解放（融資・粗利率の調整も可）。標準の難しさ。</div></button><button class="big" data-a="diff" data-v="inferno" style="text-align:left">インフェルノ<div class="meta" style="color:inherit">全機能解放。より厳しく、イベント発生率が約15倍。融資の利子も高め。</div></button><div class="card" id="cgMoveD" style="margin-top:16px"><div class="meta">前のアドレス・別の端末で遊んでいたお店は、ここから引っ越せます。</div></div></div></div>
+<div id="dfc" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px;overflow:auto"><div style="max-width:560px;margin:0 auto"><h2>難易度を選んでください</h2><button type="button" class="cg-lang"></button><button class="big" data-a="diff" data-v="easy" style="text-align:left">イージー<div class="meta" style="color:inherit">病気なし・月収不要。資金に余裕あり、イベントも少なめ。融資・粗利率の調整はできません。</div></button><button class="big" data-a="diff" data-v="normal" style="text-align:left">ノーマル<div class="meta" style="color:inherit">病気あり・自分の月収あり。やや優しめ。融資・粗利率の調整はできません。</div></button><button class="big" data-a="diff" data-v="hard" style="text-align:left">ハード<div class="meta" style="color:inherit">全機能解放（融資・粗利率の調整も可）。標準の難しさ。</div></button><button class="big" data-a="diff" data-v="inferno" style="text-align:left">インフェルノ<div class="meta" style="color:inherit">全機能解放。より厳しく、イベント発生率が約15倍。融資の利子も高め。</div></button><div class="card" id="cgMoveD" style="margin-top:16px"><div class="meta">前のアドレス・別の端末で遊んでいたお店は、ここから引っ越せます。</div></div></div></div>
 <div class="awning"></div>
 <div class="money" id="m"></div>
 <div class="meta" id="dt"></div>
@@ -1207,6 +1209,7 @@ button.achr {
 <div class="grid" id="sh"></div>
 <h2>投資</h2>
 <div id="up"></div>
+<div class="card"><b>🌐 ことば / Language</b><button type="button" class="cg-lang"></button></div>
 <div class="card" id="v2c"><b>✨ 新しい画面（ver.2）で遊ぶ</b><div class="meta">v2.0.0 の新しい見た目で遊べます。セーブは同じなので、どちらの画面でも続きから遊べます（同じ端末・同じアドレスのとき）。</div><a class="v2l" href="../">ver.2 の画面を開く</a></div>
 <div class="card" id="svd"></div><input type="file" id="svf" accept=".json,application/json" hidden>
 <div class="card" id="cgMove"></div>

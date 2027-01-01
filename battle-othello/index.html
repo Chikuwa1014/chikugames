@@ -160,6 +160,8 @@
   .disc.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf); }
   .cell.last::before { content: ""; position: absolute; width: 10%; height: 10%; border-radius: 50%; background: var(--danger); z-index: 1; }
 </style>
+<!-- 英語版モード：画面の日本語を辞書（en.js）で英語に置きかえる -->
+<script src="../common/v1/i18n.js"></script><script src="../common/v1/en.js"></script><script src="./en.js"></script>
 </head>
 <body>
 <main>
@@ -197,6 +199,7 @@
     <details class="about">
       <summary>バージョン <span id="verText"></span>・更新履歴</summary>
       <ul>
+        <li>1.1.0（2027-01-01）：英語版モードを追加。「English」のボタンで、日本語と英語を切りかえられる。</li>
         <li>1.0.1（2026-10-27）：セーブの引っ越し（コード・ファイルで保存と読み込み）を追加。新しいアドレスや別の端末へ、続きを持っていけるように</li>
         <li>1.0.0（2026-10-24）：正式版。防御は連打と「輪を円を描くようになぞる」に（擦る防御はなくした）、プレイヤー名、盤面の色（緑・茶色・将棋・ちくわ）、不具合の報告。攻撃・防御の画面にダメージの数字が重なるのを修正</li>
         <li>β0.1.0（2026-10-23）：ちくわゲームズにベータ版として公開（通常オセロ・バトルオセロの通信対戦）</li>
@@ -272,7 +275,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ===== 設定 =====
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 document.getElementById("verText").textContent = VERSION;
 // 接続先は自動で「このページと同じドメインの /battle-othello/ws」（ちくわゲームズ共通の仲介 worker/index.js。1部屋2台まで）。
 // ?signal=ws://localhost:8787/battle-othello/ws のようにURLで上書きもできる。

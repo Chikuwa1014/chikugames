@@ -334,6 +334,9 @@ details.shop > summary button.hp {
 details.shop:not([open]) .shn::after {
   content:" 店の様子";
 }
+html[lang=en] details.shop:not([open]) .shn::after {
+  content:"\00a0 The shop";
+}
 
 details.shop:not([open]) {
   padding:6px 12px;
@@ -626,6 +629,10 @@ h2::before {
   gap:10px;
   font-size:13px;
   margin:6px 0;
+}
+
+html[lang=en] .gr {
+  grid-template-columns:104px 1fr auto;
 }
 
 .gr b {

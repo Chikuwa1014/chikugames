@@ -50,6 +50,7 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 .scr h1{margin:0;font-size:clamp(34px,10vw,60px);letter-spacing:.12em;font-weight:800;color:rgba(230,228,218,.62);
   font-family:var(--ti);text-shadow:0 0 22px rgba(143,211,154,.28),0 0 2px rgba(230,228,218,.25)}
 .scr h1 small{display:block;font-size:13px;letter-spacing:.3em;color:var(--sub);margin-top:6px;font-weight:400}
+html[lang=en] .scr h1 .mt{font-size:.82em;letter-spacing:.06em;white-space:nowrap}
 /* メインタイトル（2026-12-13）：白文字を RGB に分けてにじませ、ときどきジジっとずれる */
 .scr h1 .mt{position:relative;display:inline-block;color:rgba(240,238,230,.78);filter:blur(.3px)}
 .scr h1 .mt::before,.scr h1 .mt::after{content:attr(data-t);position:absolute;left:0;top:0;width:100%;pointer-events:none;mix-blend-mode:screen;filter:blur(.8px);text-shadow:none}
@@ -221,6 +222,8 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 @media (max-height:520px){#tut .tg{font-size:13px}#tut .tk{font-size:11px}#tutSub{font-size:13px}}
 @media (prefers-reduced-motion:reduce){#prologue p{transition:none}#room.show{animation-duration:.01s}}
 </style>
+<!-- 英語版モード：画面の日本語を辞書（en.js）で英語に置きかえる -->
+<script src="../common/v1/i18n.js"></script><script src="../common/v1/en.js"></script><script src="./en.js"></script>
 </head>
 <body>
 <canvas id="cv" aria-label="研究施設の地下"></canvas>
@@ -330,6 +333,7 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
 
 <section class="scr" id="title">
   <h1><span class="mt" data-t="サイレント夜">サイレント夜<b class="nz"></b></span><small class="sub"><i></i><span>HOLY KNIGHT</span><i></i></small></h1>
+  <script>CG.i18n.reload = true; document.querySelector('#title .mt').dataset.t = CG.T('サイレント夜');   // 3D の看板の字を作り直すので、ことばを変えたらページを開き直す</script>
   <div class="chars" id="chars"></div>
   <p id="ends"></p>
   <p class="how" id="crashNote" hidden>⚠️ 前回は、遊んでいる途中で画面が読み直されました（端末のメモリー不足など）。「つづきから」で、最後にセーブした所から遊べます。<span id="liteNote" hidden>今回は、絵を軽くして動かします。</span></p>
@@ -337,7 +341,7 @@ header a{color:var(--sub);text-decoration:none;font-size:13px;text-shadow:0 1px 
   <p class="how" id="padNote">🎮 コントローラー対応：左スティック＝歩く・右スティック＝見回す・A＝調べる・B＝乗る降りる／押したまま歩くと走る・X＝懐中電灯・Y か ＋＝持ち物（つないだら、ボタンを1つ押す）</p>
   <p class="how" id="contNote" hidden>「はじめから」を選ぶと、前のセーブは消えます。</p>
   <p class="how">PC：WASD で歩く・クリックしてマウスで見回す・E／F／左クリックで調べる・Space で乗り降り（押したまま歩くと走る）・ロッカーやポッドに隠れられる・部屋に入ると自動で保存・L で懐中電灯をつける／消す（電池は減る。拾って足す）・I で持ち物（装備の付けかえ・ヒント・あきらめるもここ）<br>スマホ：左下をなぞって歩く・右側をなぞって見回す・右の丸いボタンで乗り降り（押したまま歩くと走る）・上の 🔦 で懐中電灯・🎒 で持ち物と装備</p>
-  <div class="trow"><button class="smute" id="bSndT">🔊 音の設定</button><button class="smute" id="bCred">クレジット</button><button class="smute" id="bTut">チュートリアル</button></div>
+  <div class="trow"><button type="button" class="cg-lang"></button><button class="smute" id="bSndT">🔊 音の設定</button><button class="smute" id="bCred">クレジット</button><button class="smute" id="bTut">チュートリアル</button></div>
   <details class="movebox"><summary>💾 セーブの引っ越し</summary><div id="move"></div></details>
   <div class="ver" id="ver"></div>
 </section>
