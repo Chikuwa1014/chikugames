@@ -89,7 +89,7 @@ h1{margin:0;font:800 60px/1.08 var(--ti);letter-spacing:-.05em;white-space:nowra
 /* 人：うしろの 2 人を触って選ぶ。名札は選んだ人のものだけ見せる（.ch はコントローラーと読み上げのために残す） */
 #rid{position:absolute;left:0;bottom:calc(min(max(60.6vh,424px),calc(92vw + 150px)) - var(--d) + 10px);padding:11px 34px 11px calc(16px + var(--sl));background:var(--snow);color:var(--ink);clip-path:polygon(0 7px,100% 0,calc(100% - 16px) 100%,0 100%)}#chs{display:flex;gap:10px;align-items:baseline}.ch{position:relative;font-weight:900;white-space:nowrap}.ch:not(.sel){width:34px;height:26px;font-size:0;align-self:center}.ch:not(.sel):before{content:"";position:absolute;inset:-9px -6px}.ch:not(.sel):after{content:"";position:absolute;left:10px;top:5px;width:14px;height:16px;background:var(--red);clip-path:polygon(0 0,100% 50%,0 100%)}.ch[data-c=chinko]:not(.sel):after{transform:scaleX(-1)}.ch.sel{font-size:24px;line-height:1.2;letter-spacing:-.03em}#rw{margin:1px 0 0;font-size:12.5px;line-height:1.35;white-space:nowrap}
 #gNew{font:900 12px/1 var(--ui);background:#fff;color:var(--red);padding:3px 5px;margin-left:4px}.ver{position:absolute;right:calc(14px + var(--sr));bottom:calc(2px + var(--se));font-size:10px;font-weight:700}
-:lang(en) .cs{font-size:14px}:lang(en) #cn{font-size:26px}:lang(en) #title h1 span{font-size:1em}
+:lang(en) .cs{font-size:14px}:lang(en) #cn{font-size:26px}:lang(en) #title h1 span,:lang(en) #load h1 span{font-size:1em}
 
 /* ---------- 結果 ---------- */
 #result{--bar:calc(clamp(98px,13.7vh,124px) + var(--se));--c:calc(var(--d)*.8);--go:min(9.6vw,5vh)}
@@ -125,7 +125,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin:16px 0 8px}td{pa
 #gInfo{flex:none;font-size:13px;line-height:1.5}#gInfo h3{margin:0;font-weight:900;font-size:19px;line-height:1.3}#gInfo h3 span{font-size:12px;color:#c4240f;margin-left:10px}#gInfo p{margin:2px 0}.lk{color:#c4240f;font-weight:900}#gInfo .bd{display:flex;gap:12px;align-items:center}#gInfo svg{width:150px;flex:none}#gInfo dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:3px 8px;margin:4px 0 0;font-size:12px;align-items:center}#gInfo dt,#gInfo dd{margin:0}#gInfo dd{height:7px;background:var(--pale);transform:skewX(-30deg)}#gInfo dd i{display:block;height:100%;background:var(--ink)}#gear .bt.go{flex:1}
 
 /* ---------- 読み込み ---------- */
-#load{background:var(--snow);color:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0}#load h1{text-shadow:none;font-size:min(14.6vw,64px);margin-bottom:10vh}#load h1 span{color:var(--red)}#ld{position:absolute;left:0;right:0;bottom:0;height:calc(var(--d) + 8vh);clip-path:polygon(0 var(--d),100% 0,100% 100%,0 100%);background:var(--pale)}#bar{height:100%;width:3%;background:var(--red)}#ltxt{position:absolute;left:18px;right:18px;bottom:calc(var(--d) + 10vh);font-weight:900;font-size:14px}
+#load{background:var(--snow);color:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0}#load h1{position:relative;left:min(2.8vw,16px);text-shadow:none;font-size:min(14.6vw,64px);margin-bottom:10vh}#load h1 span{color:var(--red)}#ld{position:absolute;left:0;right:0;bottom:0;height:calc(var(--d) + 8vh);clip-path:polygon(0 var(--d),100% 0,100% 100%,0 100%);background:var(--pale)}#bar{height:100%;width:3%;background:var(--red)}#ltxt{position:absolute;left:18px;right:18px;bottom:calc(var(--d) + 10vh);font-weight:900;font-size:14px}
 
 body.cut #sc0,body.cut #mt,body.cut #bPause,body.cut #prog0,body.cut #stick,body.cut #btn{visibility:hidden}.touch .pc,.pad .pc,.pad #hud .pc,body:not(.pad) .pd{display:none}body.pad.play #stick,body.pad.play #btn,body.pad.play.full #zoneB{display:none}body:not(.touch) .sp0{display:none}
 .cs.cg-pad-focus,.ch.cg-pad-focus,.tb.cg-pad-focus,.it.cg-pad-focus,.top.cg-pad-focus,.lang.cg-pad-focus{outline:3px solid var(--ink)!important;outline-offset:0!important}.top.cg-pad-focus,.scr>.lang.cg-pad-focus{outline-color:#fff!important}
@@ -190,7 +190,7 @@ body.cut #sc0,body.cut #mt,body.cut #bPause,body.cut #prog0,body.cut #stick,body
 <div id="bug" class="scr dlg" hidden><div class="dbox" style="width:min(520px,100%)"><h2>バグを報告する</h2><div class="rw" id="bugK" role="group"></div><textarea id="bugT" rows="3" maxlength="400"></textarea><p id="bugM" role="status"></p><p class="bn">直前の操作の記録・エラー・ゲームの状態と、コントローラー・端末・ブラウザの種類を、開発者に送ります。名前や場所は送りません。</p><div class="rw"><button class="bt go" id="bugS">送る</button><button class="bt" id="bugC" hidden>内容を写す</button><button class="bt back" id="bugX">とじる</button></div></div></div>
 <script src="../common/v1/core.js"></script><script src="../common/v1/share.js"></script><script src="../common/v1/save.js"></script><script src="../common/v1/move.js"></script><script src="../common/v1/pad.js"></script><script src="../common/v1/debug.js"></script>
 <script src="../common/lib/babylon/7.54.3/babylon.js"></script><script src="../common/lib/babylon/7.54.3/babylonjs.loaders.min.js"></script>
-<script src="js/data.js?v=1.7.2"></script><script src="js/i18n.js?v=1.7.2"></script>
+<script src="js/data.js?v=1.7.3"></script><script src="js/i18n.js?v=1.7.3"></script>
 <script>
 CG.init({ game: 'holy-ride', title: HR.TITLE, version: HR.VERSION });
 /* βから移ってきた人の記録を受けとる（β の /holy-ride/ が #mv=<セーブコード> を付けて送ってくる）。ここにまだ記録が無いときだけ使う */
@@ -213,6 +213,6 @@ document.addEventListener('touchmove', e => { if (!zoomed() && (e.touches.length
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false }); document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchstart', e => { if (!zoomed() && e.touches.length > 1 && e.target.closest('.scr')) e.preventDefault(); }, { passive: false });
 </script>
-<script src="js/course.js?v=1.7.2"></script><script src="js/gear.js?v=1.7.2"></script><script src="js/ride.js?v=1.7.2"></script><script src="js/ta.js?v=1.7.2"></script><script src="js/easy.js?v=1.7.2"></script><script src="js/ai.js?v=1.7.2"></script><script src="js/audio.js?v=1.7.2"></script><script src="js/pose.js?v=1.7.2"></script><script src="js/world.js?v=1.7.2"></script><script src="js/fx.js?v=1.7.2"></script><script src="js/input.js?v=1.7.2"></script><script src="js/map.js?v=1.7.2"></script><script src="js/ui.js?v=1.7.2"></script><script src="js/bug.js?v=1.7.2"></script><script src="js/main.js?v=1.7.2"></script>
+<script src="js/course.js?v=1.7.3"></script><script src="js/gear.js?v=1.7.3"></script><script src="js/ride.js?v=1.7.3"></script><script src="js/ta.js?v=1.7.3"></script><script src="js/easy.js?v=1.7.3"></script><script src="js/ai.js?v=1.7.3"></script><script src="js/audio.js?v=1.7.3"></script><script src="js/pose.js?v=1.7.3"></script><script src="js/world.js?v=1.7.3"></script><script src="js/fx.js?v=1.7.3"></script><script src="js/input.js?v=1.7.3"></script><script src="js/map.js?v=1.7.3"></script><script src="js/ui.js?v=1.7.3"></script><script src="js/bug.js?v=1.7.3"></script><script src="js/main.js?v=1.7.3"></script>
 </body>
 </html>
