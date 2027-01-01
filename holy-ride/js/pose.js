@@ -16,6 +16,10 @@
     tuck: { pel: [-.02, .50, -.13], tilt: [.80, .10, .35], look: [1.3, -.25], f: [.50, .52, .34], b: [-.42, .62, -.06] },
     carveT: { pel: [0, .60, .02], tilt: [.10, .05, .45], look: [1.2, 0], f: [.62, .88, .26], b: [-.46, .72, .30] },
     carveH: { pel: [0, .56, -.24], tilt: [.62, .05, .50], look: [1.25, 0], f: [.62, .82, .20], b: [-.56, 1.02, -.12] },
+    // アルペン（資料は CLAUDE.md 7 章）：両足とも先のほうを向くので、胸も進むほうを向く。深く倒し、腰は雪のすぐ上、内側の手が雪をなでる。外側の手は前へ上げてつり合いを取る
+    alpR: { pel: [-.02, .68, -.02], tilt: [.26, .12, 1.0], look: [1.35, .02], f: [.46, .90, -.16], b: [.20, .88, .44] },
+    alpT: { pel: [.02, .50, .07], tilt: [.10, .16, 1.0], look: [1.35, .05], f: [.50, .98, -.30], b: [.10, .80, .50] },
+    alpH: { pel: [.02, .47, -.19], tilt: [.46, .14, 1.05], look: [1.35, .05], f: [.12, .70, -.46], b: [.44, .96, .36] },
     // リバースターン：返した後は後ろ（山側）を向いて、雪に手が届くほど倒しこむ
     revT: { pel: [0, .50, .06], tilt: [.16, -.10, -.55], look: [-.5, -.1], f: [.52, .62, .42], b: [-.60, .30, .52] },
     revH: { pel: [0, .44, -.34], tilt: [.50, -.10, -.35], look: [-.4, .1], f: [.62, .92, .16], b: [-.58, .34, -.46] },
@@ -128,7 +132,7 @@
       let mn = 9; for (let i = 0; i <= N; i++) if (Math.abs(i - c) * dx < .56) mn = Math.min(mn, l[i][1]); for (const q of l) q[1] -= mn; this.bent = Math.abs(p) > .004 || Math.abs(s) > .004;
     }
     /** 板の上の点（まっすぐなときの場所）を、しなった板の上へ */
-    onBend(x, y, o) { const N = 64, u = HR.clamp((x + .8) * N / 1.6, 0, N - .001), i = Math.floor(u), f = u - i, a = this.lut[i], b = this.lut[i + 1], t = a[2] + (b[2] - a[2]) * f; o[0] = a[0] + (b[0] - a[0]) * f - Math.sin(t) * y; o[1] = a[1] + (b[1] - a[1]) * f + Math.cos(t) * y; o[2] = t; return o; }
+    onBend(x, y, o) { const N = 64, u = (x + .8) * N / 1.6, i = Math.floor(HR.clamp(u, 0, N - .001)), f = u - i, a = this.lut[i], b = this.lut[i + 1], t = a[2] + (b[2] - a[2]) * f; o[0] = a[0] + (b[0] - a[0]) * f - Math.sin(t) * y; o[1] = a[1] + (b[1] - a[1]) * f + Math.cos(t) * y; o[2] = t; return o; }
     /** 板の形を曲げる。金具は硬いので、足の場所でまるごと傾ける。名前が gh… の写し（ゾーンの輪郭線）は、元の板と形を共有しているので飛ばす */
     flex() {
       const key = this.bent ? this.bn[0].toFixed(3) + this.bn[1].toFixed(3) : '', o = [0, 0, 0]; for (const m of this.board.getChildMeshes()) {
@@ -154,8 +158,8 @@
       const lm = Math.max(1.35, 1.35 + Math.sign(c.look[0]) * c.tilt[2] * .9), ty = HR.clamp(c.look[0], -lm, lm), hq = ax(0, 1, 0, ty * .93).multiply(ax(1, 0, 0, c.tilt[0] * .10 + c.look[1])).multiply(ax(0, 0, 1, -c.tilt[1] * .3)); this.child('neck', Q.Slerp(this.D.neck, hq, .42)); this.child('head', Q.Slerp(this.D.neck, hq, .88));
       // 脚：足は板に付いたまま。ひざは足先の向き＋少し外
       for (const [k, s] of [['L', 1], ['R', -1]]) {
-        const yaw = s * (s === 1 ? .26 : .16), fb = bq.multiply(ax(0, 0, 1, this.onBend(s * FT, 0, ob)[2])), fq = fb.multiply(ax(0, 1, 0, yaw)); this.W['thigh' + k] = this.W.pelvis.add(rot(this.D.pelvis, this.p0['thigh' + k].subtract(this.p0.pelvis)));
-        const pole = rot(bq, new V3(s * .42, .12, 1)), an = onB([s * FT, EDGE * sc + .012, -.045]); const got = this.limb('thigh' + k, 'shin' + k, 'foot' + k, null, an, pole, new V3(0, 0, 1)); this.put('foot' + k, fq, got);
+        const yaw = this.alp ? this.alp * (s === this.alp ? .98 : .88) : s * (s === 1 ? .26 : .16), fb = bq.multiply(ax(0, 0, 1, this.onBend(s * FT, 0, ob)[2])), fq = fb.multiply(ax(0, 1, 0, yaw)); this.W['thigh' + k] = this.W.pelvis.add(rot(this.D.pelvis, this.p0['thigh' + k].subtract(this.p0.pelvis)));
+        const pole = rot(bq, this.alp ? new V3(this.alp * 1.1 + s * .12, .12, .75) : new V3(s * .42, .12, 1)), an = onB([s * FT, EDGE * sc + .012, -.045]); const got = this.limb('thigh' + k, 'shin' + k, 'foot' + k, null, an, pole, new V3(0, 0, 1)); this.put('foot' + k, fq, got);
       }
       // 腕：手の先を目標（または板の点）へ。ひじは外・下・うしろ
       for (const [k, s] of [['L', 1], ['R', -1]]) {
@@ -177,6 +181,8 @@
     }
     step(dt, vel, side) {
       const a = this.rig.bonePos(this.bone, this.off), p = this.p, q = this.q, o = this.o, seg = o.len / (o.n - 1); this.t += dt; if (!this.init || V3.DistanceSquared(a, p[0]) > 9) { p.forEach((x, i) => { x.copyFrom(a); x.y -= seg * i; q[i].copyFrom(x); }); this.init = true; }
+      // とても速いときは、速い分だけ点をいっしょに運ぶ（布がゴムのように伸びないように）
+      { const sp0 = vel.length(), c = 1 - Math.min(1, 24 / Math.max(1, sp0)); if (c > 0) { const m = a.subtract(p[0]).scale(c); for (let i = 1; i < o.n; i++) { p[i].addInPlace(m); q[i].addInPlace(m); } vel = vel.scale(1 - c); } }
       const sp = vel.length(), h = Math.min(dt, .033), wind = vel.scale(-1); p[0].copyFrom(a);
       for (let i = 1; i < o.n; i++) { const c = p[i].clone(), k = i / o.n, f = Math.sin(this.t * 17 - i * 1.1) * sp * .55 * k, g = Math.cos(this.t * 13 - i * .8) * sp * .40 * k; p[i].addInPlace(p[i].subtract(q[i]).scale(.86)); p[i].x += (wind.x * 2.4 + side.x * f * 2.2) * h * h * 8; p[i].y += (-9 + wind.y * 2.4 + g * 2) * h * h * 8 * .5; p[i].z += (wind.z * 2.4 + side.z * f * 2.2) * h * h * 8; q[i].copyFrom(c); q[i].addInPlace(vel.scale(h * .0)); }
       for (let it = 0; it < 5; it++) for (let i = 1; i < o.n; i++) { const d = p[i].subtract(p[i - 1]), l = d.length() || 1e-4; if (i === 1) p[i].subtractInPlace(d.scale((l - seg) / l)); else { const c = d.scale((l - seg) / l * .5); p[i].subtractInPlace(c); if (i > 1) p[i - 1].addInPlace(c); } p[0].copyFrom(a); }

@@ -1,4 +1,4 @@
-"""サイレント・ダウンヒル：板 14 枚の絵（上半分＝表・下半分＝裏）。使い方: python boardpaint.py <出力 assets/board> <太い字の書体>。形は js/gear.js が作る"""
+"""サイレント・ダウンヒル：板 15 枚の絵（上半分＝表・下半分＝裏）。使い方: python boardpaint.py <出力 assets/board> <太い字の書体>。形は js/gear.js が作る"""
 import sys, os, math, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -57,7 +57,10 @@ def b13():   # 初雪
 def b14():   # 雪崩
     a = ramp(np.clip(.5 + .5 * np.sin((Y * 1.6 + .35 * np.sin(X * 15) + nz(120, 60, 13) * .5) * 9), 0, 1), [(16, 40, 84), (34, 92, 150), (150, 198, 222), (246, 248, 246)]); d = ImageDraw.Draw(a); r = random.Random(6); [d.ellipse([x, y, x + s, y + s], fill=(250, 250, 248)) for x, y, s in [(r.randint(0, 2040), r.randint(0, 250), r.randint(4, 20)) for _ in range(260)]]
     b, e = new((16, 40, 84)); T(e, 1024, 128, '大声を出すな', 200, (246, 248, 246)); return a, b
+def b15():   # 特急ふもと行（アルペン）
+    a, d = new((238, 236, 226)); d.rectangle([0, 92, 2048, 164], fill=(196, 34, 26)); d.rectangle([0, 176, 2048, 186], fill=(196, 34, 26)); d.polygon([(2048, 0), (1720, 0), (1800, 128), (1720, 256), (2048, 256)], fill=(196, 34, 26)); d.rectangle([1690 - 560, 52, 1690 - 40, 204], fill=(18, 24, 40)); T(d, 1390, 128, '特急 ふもと', 92, (250, 246, 232)); T(d, 470, 128, '1号車 自由席', 54, (250, 246, 232))
+    b, e = new((18, 24, 40)); e.rectangle([0, 0, 2048, 18], fill=(196, 34, 26)); e.rectangle([0, 238, 2048, 256], fill=(196, 34, 26)); T(e, 1024, 128, '電車が通過します', 176, (244, 196, 60)); return a, b
 def scuff(im, seed):
     r = random.Random(seed); l = Image.new('L', im.size, 0); d = ImageDraw.Draw(l); [d.line([(x, y), (x + w, y + r.uniform(-8, 8))], fill=r.randint(15, 80), width=1) for x, y, w in [(r.random() * 2048, r.random() * 512, r.random() * 120) for _ in range(260)]]; im.paste((225, 230, 235), (0, 0), l); return im
-for i in range(1, 15):
+for i in range(1, 16):
     a, b = globals()[f'b{i:02d}'](); im = Image.new('RGB', (W, 512)); im.paste(a, (0, 0)); im.paste(b, (0, 256)); scuff(im, i).save(f'{OUT}/b{i:02d}.webp', quality=82, method=5)

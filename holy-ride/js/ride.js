@@ -5,7 +5,7 @@
   const HR = G.HR, C = HR.course, T = HR.T, { clamp, sm } = HR, D = 180 / Math.PI, PI = Math.PI;
   HR.Ride = class {
     constructor(char, board) {   // board＝板（gear.js の番号）。無ければ基準の板
-      this.ch = board && HR.boardCh ? HR.boardCh(HR.CHARS[char], board) : HR.CHARS[char]; this.slip = this.ch.slip || 1; this.press = this.ch.press || 1; this.float = this.ch.float ?? .3; this.id = char; const s = 6; this.p = C.pos(s, 0); this.v = [0, 0, -7]; this.n = [0, 1, 0]; C.normal(this.p[0], this.p[2], this.n);
+      this.ch = board && HR.boardCh ? HR.boardCh(HR.CHARS[char], board) : HR.CHARS[char]; this.slip = this.ch.slip || 1; this.press = this.ch.press || 1; this.float = this.ch.float ?? .3; this.alp = !!this.ch.alp; this.cv = null; this.id = char; const s = 6; this.p = C.pos(s, 0); this.v = [0, 0, -7]; this.n = [0, 1, 0]; C.normal(this.p[0], this.p[2], this.n);
       this.mode = 'ground'; this.head = 0; this.yaw = 0; this.flip = 0; this.wy = 0; this.wf = 0; this.t = 0; this.charge = 0; this.held = false; this.ev = []; this.lean = 0; this.tuck = 0;
       this.score = 0; this.combo = 0; this.mult = 1; this.comboT = 0; this.gauge = 0; this.zoneT = 0; this.used = {}; this.best = null; this.maxAir = 0; this.maxV = 0; this.crashes = 0; this.perfects = 0; this.tricks = []; this.trail = []; this.maxCombo = 0; this.dist = 0;
       this.boost = 1; this.boosting = false; this.sum = { spin: 0, height: 0, perf: 0, grab: 0, rail: 0 }; this.air = null; this.rail = null; this.railCd = 0; this.gt = null; this.rt = null; this.cue = null; this.safeT = 0; this.bigs = 0; this.edge = 0; this.gtLock = false; this.heldTj = false; this.chain = new Set(); this.sum.ground = 0; this.done = false; this.seen = new Set();
@@ -26,7 +26,7 @@
       if (this.mode === 'ground') this.ground(dt, I); else if (this.mode === 'air') this.fly(dt, I); else if (this.mode === 'rail') this.slide(dt, I); else this.tumble(dt);
       if (this.ki !== null) { this.spirit(dt); this.comboFire(); } if (this.done) return;
       if (this.ki === null) { if (!this.combo) { if (this.vio) { this.vio = false; this.emit('viooff'); } } else if (!this.vio && this.combo >= T.vio) { this.vio = true; this.emit('vio'); } }
-      this.held = I.jump; this.heldTj = !!I.tj; this.near(); this.maxV = Math.max(this.maxV, this.speed);
+      if (this.alp && this.mode !== 'air') { const k = T.alpV / Math.max(T.alpV, this.speed); if (k < 1) this.v = this.v.map(x => x * k); } this.held = I.jump; this.heldTj = !!I.tj; this.near(); this.maxV = Math.max(this.maxV, this.speed);
       if (this.mode === 'ground' && this.combo) { if (!this.rt && (!this.gt || this.gt.t > 3)) this.comboT -= dt; if (this.comboT <= 0) { this.emit('comboend', { n: this.combo }); this.combo = 0; this.mult = 1; this.chain.clear(); } }
       if (this.s > C.L - 95 && this.mode === 'ground') { this.endGround(true); this.yaw = this.nearest(this.yaw, PI); this.done = true; this.emit('finish'); }
     }
@@ -53,26 +53,37 @@
       this.reverse(dt, I, sp); this.butter(dt, I, sp);
       // 重力を面にそわせる
       const gn = -T.g * n[1]; v[0] += -gn * n[0] * dt; v[1] += (-T.g - gn * n[1]) * dt; v[2] += -gn * n[2] * dt;
-      const sx = clamp(I.x, -1, 1), turn = sx * T.turn * ch.turn / (1 + sp / T.turnV) * (I.jump ? .8 : 1) * (this.gt ? .6 : this.rt ? .45 : 1) * dt, c = Math.cos(turn), q = Math.sin(turn), vx = v[0]; v[0] = vx * c - v[2] * q; v[2] = vx * q + v[2] * c;
+      const sx = clamp(I.x, -1, 1), turn = sx * T.turn * ch.turn / (1 + sp / (this.alp ? T.alpTV : T.turnV)) * (I.jump ? .8 : 1) * (this.gt ? .6 : this.rt ? .45 : 1) * dt, c = Math.cos(turn), q = Math.sin(turn), vx = v[0]; v[0] = vx * c - v[2] * q; v[2] = vx * q + v[2] * c;
       this.lean += (sx - this.lean) * Math.min(1, dt * 8); this.edge += ((this.gt ? 0 : sx) - this.edge) * Math.min(1, dt / T.edgeT);
       // 壁ぎわの押し返し（森へ入りすぎない）・まん中へ戻す助け
       const u = this.u, w = C.w(this.s), over = Math.abs(u) - w - (C.pipe(this.s) > .3 ? 2 : C.mar(this.s) + (this.fire > 0 ? T.fireMar : 0)); if (over > 0) v[0] -= Math.sign(u) * Math.min(14, over * 3.2 + 3) * dt;
       // 抵抗
       const drag = (HR.lerp(T.drag, T.dragTuck, this.tuck) / (ch.speed * ch.speed)) * (zone && this.id === 'chinko' ? .78 : 1) * (this.fire > 0 ? T.fireDrag : 1); sp = Math.hypot(...v);
       let dec = drag * sp * sp + T.mu * T.g + Math.abs(sx) * (T.edge * this.slip + Math.max(0, this.slip - 1) * 1.5) + (Math.abs(u) > w * .85 && C.pipe(this.s) < .3 ? (.3 - this.float) * T.deep : 0) + (I.y > .5 ? T.brake : 0) + (this.gt ? T.gdrag : 0); if (zone && this.id === 'chinko') dec -= 1.5; if (this.boosting) dec -= T.boost * (zone ? T.zoneBoost : 1) * (I.boost ? 1 : -clamp(I.y, -1, 0));
+      if (this.alp) dec = this.alpine(sp, sx, I, zone) + (Math.abs(u) > w * .85 && C.pipe(this.s) < .3 ? (.3 - this.float) * T.deep : 0) + (this.gt ? T.gdrag : 0);
       if (this.rt && this.rt.t < T.rtT) dec += (1 - this.rt.deep) * 14 * this.slip;   // 浅いまま返すと、板が横を向いてブレーキになる
-      let ns = Math.max(sp - dec * dt, 0); if (ns < T.minV) ns = Math.min(T.minV, sp + 4 * dt); if (sp > 1e-3) { const k = ns / sp; v[0] *= k; v[1] *= k; v[2] *= k; }
+      let ns = Math.max(sp - dec * dt, 0); if (ns < T.minV) ns = Math.min(T.minV, sp + 4 * dt); if (sp > 1e-3) { if (this.alp) ns = Math.min(ns, T.alpV); const k = ns / sp; v[0] *= k; v[1] *= k; v[2] *= k; }
       if (v[2] > -2) v[2] -= 9 * dt;
       // 進む → 地面から離れたか
       const y0 = p[1]; p[0] += v[0] * dt; p[2] += v[2] * dt; const by = y0 + v[1] * dt - .5 * T.g * dt * dt, hy = C.H(p[0], p[2]);
       const drop = by - hy, lim = .5 * T.stick * dt * dt + .012;
-      if (drop > lim + sp * dt * .16) { p[1] = Math.max(by, hy); return this.takeoff(I, I.jump ? .82 : 0); }
+      if (drop > lim + sp * dt * (this.alp ? .24 : .16)) { p[1] = Math.max(by, hy); return this.takeoff(I, I.jump ? .82 : 0); }
       p[1] = hy; C.normal(p[0], p[2], n); const vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; const s0 = Math.hypot(...v); v[0] -= n[0] * vn; v[1] -= n[1] * vn; v[2] -= n[2] * vn; const s1 = Math.hypot(...v); if (s1 > .1) { const k = HR.lerp(1, s0 / s1, .6); v[0] *= k; v[1] *= k; v[2] *= k; }
-      this.head = Math.atan2(v[0], -v[2]); this.tryRail(I); this.dist += sp * dt;
+      if (this.alp) this.carve(dt, sx, sp); this.head = Math.atan2(v[0], -v[2]); this.tryRail(I); this.dist += sp * dt;
       this.hitTest(); if (this.mode !== 'ground') return;
       { const d = zone ? C.lipBig(this.s, this.u) : 1e9, t = d / Math.max(5, -v[2]); this.cue = t < T.cueT ? { k: 'lip', t, T: T.cueT, on: I.jump } : null; }
       // 沢のふちから飛び出す
       const pipe = C.pipe(this.s); if (pipe > .6 && this.mode === 'ground') { const vu = v[0]; if (Math.abs(this.u) > 7.9 && Math.sign(vu) === Math.sign(this.u) && v[1] + Math.abs(vu) * .5 > 1.5) { const up = Math.hypot(Math.max(0, v[1]), vu * .72); v[1] = Math.max(3.4, up) + (this.charge * 2.2); v[0] = -Math.sign(this.u) * .9; this.takeoff(I, 0, true); } }
+    }
+    /** アルペンボード：空気や曲がりで遅くならず、坂があるかぎり T.alpV へ近づく（曲がっているときのほうが速くなる）。返り値＝減らす速さ（重力の分は先に足してあるので、ここで引く） */
+    alpine(sp, sx, I, zone) {
+      const gr = sp > .1 ? -T.g * this.v[1] / sp : 0, f = gr > 0 ? clamp(gr / 3, .35, 1.5) : gr / 4, room = Math.max(0, 1 - (sp / T.alpV) ** 4), up = T.alpA * (f > 0 ? f * (1 + T.alpC * Math.abs(sx)) * room : f) + (this.boosting ? T.boost * (zone ? T.zoneBoost : 1) * (I.boost ? 1 : -clamp(I.y, -1, 0)) * room : 0);
+      return gr - up + (I.y > .5 ? T.brake * (1 + sp / 30) : 0);
+    }
+    /** カービング：深く倒して曲がり続けると、切りかえたときに技として数える（アルペンだけ） */
+    carve(dt, sx, sp) {
+      const d = Math.abs(sx) > T.cvOn && !this.gt && !this.rt && sp > 14 ? Math.sign(sx) : 0, c = this.cv; if (c && c.d === d) { c.t += dt; c.v = Math.max(c.v, sp); return; }
+      this.cv = d ? { d, t: 0, v: sp, toe: (d > 0) === ((Math.cos(this.yaw) > 0) !== this.ch.goofy) } : null; if (c && c.t >= T.cvT) { const pt = (60 + 7 * c.v) * Math.min(2, c.t); this.sum.ground += pt; this.award((c.toe ? 'トゥサイド' : 'ヒールサイド') + 'カービング', pt, 'ok', { ground: true }); }
     }
     pop(auto) {
       const q = this.cue, just = q && q.t <= T.justW; if (q && !just && q.t < .4) this.emit('miss', { k: 'early' });
@@ -87,6 +98,7 @@
       a.ch = null; this.cue = null; a.real = true; this.safeT = t + .8; a.bm = { u: 0, fy: this.yaw, ty: a.y0 + d * half * PI, ff: this.flip, tf: fd * nf * 2 * PI, nf, half }; this.bigs++; this.emit('big', { nf });
     }
     takeoff(I, auto, pipe) {
+      this.cv = null; if (this.alp && !pipe && !(this.cue && this.cue.k === 'lip')) { const s = this.s, u = this.u, dn = (C.hs(s, u) - C.hs(s + 90, u)) / 90; this.v[1] = Math.min(this.v[1], T.alpUp + this.charge * 2 - dn * Math.abs(this.v[2])); }   // 速いまま台を越えても、飛びすぎない
       if (auto && this.charge > .12) { this.v[1] += (T.pop + T.popMax * this.charge) * this.ch.pop * auto; this.emit('pop', { k: this.charge }); }
       this.charge = 0; const gl = this.gt && this.gt.press, gw = this.gt ? this.wy : 0; this.endGround(true); this.mode = 'air'; const ed = Math.abs(this.edge) > T.edgeOn && !gl && !pipe && !this.easy ? this.edge : 0; this.edge = 0; this.wy = gw - ed * T.edgePre; this.wf = 0; this.flip = 0; this.rail = null; const q = this.cue; this.cue = null;
       this.air = { late: !!(q && I.jump && q.t < .2), t: 0, v0: this.speed, y0: this.nearest(this.yaw, PI), lead: gl, edge: ed, toe: ed ? (ed > 0) === ((Math.cos(this.yaw) > 0) !== this.ch.goofy) : null, sw: this.isSwitch, h0: this.p[1], top: 0, grabs: {}, order: [], cur: null, gt: 0, pipe: !!pipe, wait: I.jump ? .16 : 0, real: false, big: false, cliff: null, nearMiss: 0, g: T.g * (this.fire > 0 ? T.fireG : 1) };
