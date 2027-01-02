@@ -1,9 +1,9 @@
 /* 画面の見た目：題名・滑走中・結果・着替え・一時停止・あそびかたを、いろいろな大きさと 2 か国語で撮り、はみ出し・重なり・地図のずれを調べる。
-   使い方：node dev/ui.cjs <出力フォルダ> [390x844 …] [en] */
+   使い方：node dev/ui.cjs <出力フォルダ> [390x844 …] [en] [dark] */
 const { serve, launch } = require('./shot.cjs'), A = process.argv.slice(2), out = A.shift() || '/tmp', en = A.includes('en'), S = A.filter(a => /x/.test(a)); (async () => {
   const s = await serve(), b = await launch(); let ng = 0; const say = (n, L) => { if (L.length) ng++; console.log(L.length ? 'NG' : 'OK', n, L.join(' / ')); };
   await Promise.all((S.length ? S : ['390x844', '360x640', '844x390', '859x332', '1280x800']).map(async z => {
-    const [w, h] = z.split('x').map(Number), m = w < 900 ? '&mobile' : '', p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => say(z + ' エラー', [e.stack.slice(0, 400)]));
+    const [w, h] = z.split('x').map(Number), m = w < 900 ? '&mobile' : '', p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: process.argv.includes('dark') ? 'dark' : 'light' }); p.on('pageerror', e => say(z + ' エラー', [e.stack.slice(0, 400)]));
     const T = k => p.evaluate(k => { const g = HR.game, sc = g.scene, rs = sc.render; sc.render = () => 0; for (let i = 0; i < k - 1; i++) g.tick(1 / 60); sc.render = rs; g.tick(1 / 60); }, k), shot = async n => { await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/ui_${z}${en ? 'en' : ''}_${n}.jpg`, type: 'jpeg', quality: 85 }); };
     /** 開くのを待ち、縦長のスマホ（ホームボタンの無い機種）なら iPhone の画面の端のよけ幅（横は左右 59・下 21、縦は下 34）をまねる */
     const rdy = async () => { await p.waitForFunction('window.ready', null, { timeout: 90000, polling: 200 }); if (m && Math.max(w, h) / Math.min(w, h) > 1.9) await p.addStyleTag({ content: w > h ? ':root{--sl:59px!important;--sr:59px!important;--sb:21px!important}' : ':root{--sb:34px!important}' }); };

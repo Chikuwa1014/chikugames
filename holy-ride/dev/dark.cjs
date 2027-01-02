@@ -1,0 +1,20 @@
+/* ダークモード：端末の設定に合わせて切りかわること・自分で選べて保存されること・どの画面でも字が読める濃さか（明るい・暗いの両方）。
+   使い方：NODE_PATH=$(npm root -g) node dev/dark.cjs [写真の出力フォルダ] */
+const { serve, launch } = require('./shot.cjs'), out = process.argv[2]; (async () => {
+  const s = await serve(), b = await launch(); let ng = 0; const ok = (n, v, x = '') => { if (!v) ng++; console.log(v ? 'OK' : 'NG', n, x); };
+  /** 紙の上の字と地の色の差（WCAG の比）。小さな字 4.5、大きな字 3、赤い帯の白い太字（前からの色で 4.4）は 4.3 に足りないものを返す。3D の上の字は地が決まらないので見ない */
+  const thin = q => {
+    const rgb = c => (c.match(/[\d.]+/g) || []).map(Number), lum = c => { const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }, L = [], w = document.createTreeWalker(document.querySelector(q), NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const n = w.currentNode, e = n.parentElement, t = n.textContent.trim(); if (!t || !e.getClientRects().length || ['STYLE', 'OPTION'].includes(e.tagName)) continue; const cs = getComputedStyle(e), svg = e.ownerSVGElement; let g = e, B = null; while (g && !B) { const k = rgb(getComputedStyle(g).backgroundColor); if (k.length === 3 || k[3] === 1) B = k; g = g.parentElement; } if (!B || cs.fontSize === '0px' || g === document.documentElement || g === null || g.tagName === 'BODY') continue;
+      const a = lum(rgb(svg ? cs.fill : cs.color)), c = lum(B), r = (Math.max(a, c) + .05) / (Math.min(a, c) + .05), z = parseFloat(cs.fontSize); if (r < (z >= 18.66 ? 3 : B.join() === '226,51,31' ? 4.3 : 4.5)) L.push(t.slice(0, 14) + ' ' + r.toFixed(1)); }
+    return [...new Set(L)];
+  };
+  await Promise.all(['light', 'dark'].map(async th => {
+    const p = await b.newPage({ viewport: { width: 390, height: 844 }, colorScheme: th }), N = th === 'dark' ? '暗い' : '明るい', dk = () => p.evaluate(() => document.documentElement.classList.contains('dk')); p.on('pageerror', e => ok(N + ' エラー ' + e.message, false));
+    const url = `http://localhost:${s.address().port}/holy-ride/?manual&shot&nointro&seed=3&mobile&open&lang=ja`; await p.goto(url, { waitUntil: 'domcontentloaded' }); ok(N + '：読み込み画面から端末に合う', await dk() === (th === 'dark')); const see = async (n, q) => { const L = await p.evaluate(thin, q); ok(`${N} ${n}`, !L.length, L.join(' / ')); if (out) await p.screenshot({ path: `${out}/dk_${th}_${n}.png` }); }; await see('読み込み', '#load');
+    await p.waitForFunction('window.ready', null, { timeout: 90000, polling: 200 }); const T = k => p.evaluate(k => { const g = HR.game, r = g.scene.render; g.scene.render = () => 0; for (let i = 1; i < k; i++) g.tick(1 / 60); g.scene.render = r; g.tick(1 / 60); }, k); await T(3); await p.waitForTimeout(1300); await see('題名', '#title');
+    await p.click('#bHelp'); await see('あそびかた', '#help'); await p.click('#bHelpX'); await p.click('#bGear'); await T(5); await see('着替え', '#gear'); await p.evaluate(() => document.querySelectorAll('.it:nth-child(3n)').forEach(e => e.classList.add('no'))); await see('持っていない服', '#gear'); await p.click('[data-gt=b]'); await T(5); await see('板', '#gear'); await p.click('#bGearX'); await p.click('.cs[data-k=park]'); await p.click('#bStart'); await p.waitForSelector('.pi'); await see('park', '#park'); await p.click('#bParkX'); for (const k of ['pause', 'reset', 'bug']) { await p.evaluate(k => { if (k === 'bug') HR.bug.open('title'); else HR.ui.show(k); }, k); await see(k, '#' + k); } await p.evaluate(() => HR.ui.show('title'));
+    await p.click('#bSnd'); await see('音・データ', '#sound'); const o = th === 'dark' ? 'light' : 'dark'; await p.click(`[data-th=${o}]`); ok(N + '：自分で選ぶと変わる', await dk() === (o === 'dark')); await p.reload({ waitUntil: 'domcontentloaded' }); ok(N + '：開き直しても残る', await dk() === (o === 'dark')); await p.evaluate(() => HRTheme.set('auto')); ok(N + '：自動で端末にもどる', await dk() === (th === 'dark')); await p.emulateMedia({ colorScheme: o }); for (let i = 0; i < 40 && await dk() !== (o === 'dark'); i++) await p.waitForTimeout(100); ok(N + '：開いたまま端末を変えると付いてくる', await dk() === (o === 'dark')); await p.close();
+  }));
+  await b.close(); s.close(); process.exit(ng ? 1 : 0);
+})();
